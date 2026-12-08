@@ -127,12 +127,14 @@ fieldset {
 // date keeps its width and its field scrolls sideways by itself, rather than the page (#345).
 // Wherever a date fits, which at normal text size is every width, there is nothing to scroll.
 // The field, not the fieldset, is the scroller: only a scroller's own flex items have its end
-// padding counted in how far it scrolls, and the 4px of padding is the focus ring's (2px, offset
-// 2px), which the scroller would otherwise cut at its edges. The margin keeps the field in place.
+// padding counted in how far it scrolls, and the scroller would otherwise cut the focus ring (2px,
+// offset 2px) at its edges. Its padding gives the ring room, and reaches across the fieldset's own
+// 1rem so that as much of the date shows before scrolling as when the fieldset scrolled. The
+// margin keeps the field in place.
 .period .field {
   overflow-x: auto;
-  padding: 4px;
-  margin: -4px;
+  padding: 4px 1rem;
+  margin: -4px -1rem;
 }
 
 // One row of inputs plus, underneath it, whatever that row has to say for itself.

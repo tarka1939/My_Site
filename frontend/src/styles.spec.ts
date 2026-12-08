@@ -784,17 +784,35 @@ describe('the admin project form and analytics on a phone (#345)', () => {
   it('scrolls a date field by itself where the date does not fit, rather than cutting the date short', () => {
     const field = declarations(ruleFor(form(), '.period .field').body);
     expect(field.get('overflow-x')).toBe('auto');
-    // The focus ring's room inside the scroller: 2px of outline at a 2px offset.
-    expect(field.get('padding')).toBe('4px');
-    // A width cap on the date input fits it too, but hides the year, even while it is typed. Any
-    // top-level rule whose subject is a bare `input` reaches the date inputs.
-    const caps = ['width', 'max-width', 'inline-size', 'max-inline-size'];
-    const reaching = rules(form()).filter((rule) =>
-      rule.selector.split(',').some((part) => /(^|\s)input$/.test(part.trim())),
+    // Room for the focus ring (2px at a 2px offset) above and below, and the fieldset's own 1rem
+    // across, so the scroller shows as much of the date as the fieldset's whole width would.
+    expect(field.get('padding')).toBe('4px 1rem');
+    expect(field.get('margin')).toBe('-4px -1rem');
+  });
+
+  it('caps the width of no rule that can reach a date input', () => {
+    // A width cap fits the date input too, but hides the year, even while it is typed. Every rule
+    // counts, nested ones and those in a media query too, and a subject of `input` with anything
+    // after it. Checkboxes and the link and image rows' inputs are not dates.
+    const everyRule = (css: string, parent = ''): Rule[] =>
+      rules(css).flatMap((rule) => {
+        const own = normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '');
+        const selector = own.startsWith('@') ? parent : `${parent} ${own}`.trim();
+        return [{ selector, body: rule.body }, ...everyRule(rule.body, selector)];
+      });
+    // A rule's own declarations, without those of the blocks nested in it.
+    const own = (body: string) => declarations(body.replace(/[^{};]*\{[^{}]*\}/g, ''));
+    const reachesADate = (part: string) =>
+      /(^|[\s>+~])input(\[[^\]]*\]|:[\w-]+(\([^)]*\))?)*$/.test(part) &&
+      !/checkbox|\.repeatable-row/.test(part);
+
+    const reaching = everyRule(form()).filter((rule) =>
+      rule.selector.split(',').some((part) => reachesADate(part.trim())),
     );
-    expect(reaching.map((rule) => normaliseSelector(rule.selector))).toContain('.period .field input');
+    expect(reaching.map((rule) => rule.selector)).toContain('.period .field input');
+    const caps = ['width', 'max-width', 'inline-size', 'max-inline-size'];
     for (const rule of reaching) {
-      const decls = declarations(rule.body);
+      const decls = own(rule.body);
       expect(caps.filter((name) => decls.has(name)), rule.selector).toEqual([]);
     }
   });
