@@ -542,34 +542,48 @@ describe('leading', () => {
 });
 
 describe('headings at 200% text (#342)', () => {
-  // At 200% text on a 320px screen, one long word in a heading pushed the page sideways: the home
-  // page's "Krzysztof", every project title, and five admin and account pages. jsdom performs no
-  // layout, so only the declarations can be checked here.
+  // At 200% text on a 320px screen, one long word in a heading pushed the page sideways: the About
+  // page's "Krzysztof", every project title, and the headings of seven more pages. jsdom performs
+  // no layout, so only the declarations can be checked here.
   const allRules = (css: string): Rule[] =>
     rules(css).flatMap((rule) => [rule, ...(rule.body.includes('{') ? allRules(rule.body) : [])]);
   const targetsHeading = (selector: string) => /(^|[\s,>+~(])h[1-6]\b/.test(selector);
+  const value = (decls: Map<string, string>, name: string) =>
+    decls.get(name)?.replace(/\s*!important$/, '');
 
   it('break a word that does not fit', () => {
     const heading = declarations(ruleFor(globalCss(), 'h1, h2, h3, h4, h5, h6').body);
     expect(heading.get('overflow-wrap')).toBe('anywhere');
   });
 
-  it('are not kept from breaking by any other rule', () => {
+  it('are not kept from breaking by a rule that targets a heading', () => {
+    // Only rules whose selector names a heading. A `nowrap` inherited from an ancestor, such as a
+    // link wrapped round a card's title, is out of this test's reach.
     const sources = [{ file: 'src/styles.scss', css: globalCss() }, ...componentStyleSources()];
+    const inspected: string[] = [];
     const offenders = sources.flatMap(({ file, css }) =>
       allRules(css)
         .filter((rule) => targetsHeading(rule.selector))
         .flatMap((rule) => {
+          inspected.push(`${file}: ${normaliseSelector(rule.selector)}`);
           const decls = declarations(rule.body);
-          const wrap = decls.get('overflow-wrap') ?? decls.get('word-wrap');
+          const wrap = value(decls, 'overflow-wrap') ?? value(decls, 'word-wrap');
+          const whiteSpace = value(decls, 'white-space') ?? '';
           return [
             wrap !== undefined && !['anywhere', 'break-word'].includes(wrap) && 'overflow-wrap ' + wrap,
-            /^(nowrap|pre)$/.test(decls.get('white-space') ?? '') && 'white-space ' + decls.get('white-space'),
-            decls.get('word-break') === 'keep-all' && 'word-break keep-all',
+            /^(nowrap|pre)$/.test(whiteSpace) && 'white-space ' + whiteSpace,
+            /\bnowrap\b/.test(value(decls, 'text-wrap') ?? '') && 'text-wrap nowrap',
+            value(decls, 'text-wrap-mode') === 'nowrap' && 'text-wrap-mode nowrap',
+            value(decls, 'word-break') === 'keep-all' && 'word-break keep-all',
           ]
             .filter(Boolean)
             .map((what) => `${file}: ${normaliseSelector(rule.selector)}: ${what}`);
         }),
+    );
+    // Not vacuous: the shared rule and the project page's own h1 are among what was read.
+    expect(inspected).toContain('src/styles.scss: h1, h2, h3, h4, h5, h6');
+    expect(inspected).toContain(
+      'src/app/features/projects/project-detail/project-detail.component.scss: h1',
     );
     expect(offenders).toEqual([]);
   });
