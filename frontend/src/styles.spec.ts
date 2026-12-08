@@ -794,17 +794,27 @@ describe('the admin project form and analytics on a phone (#345)', () => {
     // A width cap fits the date input too, but hides the year, even while it is typed. Every rule
     // counts, nested ones and those in a media query too, and a subject of `input` with anything
     // after it. Checkboxes and the link and image rows' inputs are not dates.
+    // A nested selector applies under every part of its parent's list, and `&` stands for the parent.
+    const nest = (parent: string, child: string) =>
+      parent
+        .split(',')
+        .flatMap((p) =>
+          child.split(',').map((c) => (c.includes('&') ? c.replace(/&/g, p.trim()) : `${p.trim()} ${c.trim()}`)),
+        )
+        .join(', ');
     const everyRule = (css: string, parent = ''): Rule[] =>
       rules(css).flatMap((rule) => {
         const own = normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '');
-        const selector = own.startsWith('@') ? parent : `${parent} ${own}`.trim();
+        const selector = own.startsWith('@') ? parent : parent ? nest(parent, own) : own;
         return [{ selector, body: rule.body }, ...everyRule(rule.body, selector)];
       });
     // A rule's own declarations, without those of the blocks nested in it.
     const own = (body: string) => declarations(body.replace(/[^{};]*\{[^{}]*\}/g, ''));
+    // `:not(...)` is set aside before looking for a checkbox: `input:not([type='checkbox'])`
+    // reaches the date inputs.
     const reachesADate = (part: string) =>
       /(^|[\s>+~])input(\[[^\]]*\]|:[\w-]+(\([^)]*\))?)*$/.test(part) &&
-      !/checkbox|\.repeatable-row/.test(part);
+      !/checkbox|\.repeatable-row/.test(part.replace(/:not\([^)]*\)/g, ''));
 
     const reaching = everyRule(form()).filter((rule) =>
       rule.selector.split(',').some((part) => reachesADate(part.trim())),
