@@ -541,6 +541,40 @@ describe('leading', () => {
   });
 });
 
+describe('headings at 200% text (#342)', () => {
+  // At 200% text on a 320px screen, one long word in a heading pushed the page sideways: the home
+  // page's "Krzysztof", every project title, and five admin and account pages. jsdom performs no
+  // layout, so only the declarations can be checked here.
+  const allRules = (css: string): Rule[] =>
+    rules(css).flatMap((rule) => [rule, ...(rule.body.includes('{') ? allRules(rule.body) : [])]);
+  const targetsHeading = (selector: string) => /(^|[\s,>+~(])h[1-6]\b/.test(selector);
+
+  it('break a word that does not fit', () => {
+    const heading = declarations(ruleFor(globalCss(), 'h1, h2, h3, h4, h5, h6').body);
+    expect(heading.get('overflow-wrap')).toBe('anywhere');
+  });
+
+  it('are not kept from breaking by any other rule', () => {
+    const sources = [{ file: 'src/styles.scss', css: globalCss() }, ...componentStyleSources()];
+    const offenders = sources.flatMap(({ file, css }) =>
+      allRules(css)
+        .filter((rule) => targetsHeading(rule.selector))
+        .flatMap((rule) => {
+          const decls = declarations(rule.body);
+          const wrap = decls.get('overflow-wrap') ?? decls.get('word-wrap');
+          return [
+            wrap !== undefined && !['anywhere', 'break-word'].includes(wrap) && 'overflow-wrap ' + wrap,
+            /^(nowrap|pre)$/.test(decls.get('white-space') ?? '') && 'white-space ' + decls.get('white-space'),
+            decls.get('word-break') === 'keep-all' && 'word-break keep-all',
+          ]
+            .filter(Boolean)
+            .map((what) => `${file}: ${normaliseSelector(rule.selector)}: ${what}`);
+        }),
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('form controls', () => {
   it('inherit the page font at the root', () => {
     // #152's third defect, systemically. A UA gives every form control its own font -- Arial

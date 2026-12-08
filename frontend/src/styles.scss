@@ -382,6 +382,12 @@ h6 {
   // last line. Only ever applied to headings: browsers cap `balance` at a handful of lines, and it
   // is the wrong effect for body copy anyway.
   text-wrap: balance;
+  // A heading's longest word can be wider than a phone once the reader enlarges text. At 200% text
+  // on a 320px screen, "Krzysztof" on the home page and every project title did, so the page
+  // scrolled sideways (#342). This breaks only a word that does not fit on a line of its own.
+  // Shrinking headings with the screen's width was the other way out, and was not taken: it would
+  // undo the reader's text size, which is what WCAG 1.4.4 protects.
+  overflow-wrap: anywhere;
   margin: 1.5em 0 0.5em;
 }
 
