@@ -339,7 +339,7 @@ optgroup {
 }
 
 // Every form's primary action, as a default rather than a per-form copy (#222). The site has six
-// submit buttons. Five of their forms style theirs in their own stylesheet; the sixth, the About
+// submit buttons. Five of their forms styled theirs in their own stylesheet; the sixth, the About
 // editor, did not, and its Save button fell through to the UA's own colours. In Chromium's dark
 // mode that is white on #6b6b6b, which the owner reported as hard to read. Measured, it is 5.33:1
 // -- over AA, so not a failure a ratio check would flag, but it was the one grey primary action
@@ -348,13 +348,13 @@ optgroup {
 // Where a component rule exists it still applies, but not always by specificity. Emulated
 // encapsulation turns a component's bare `button {` into `button[_ngcontent-x]`, which *ties* with
 // this at (0,1,1) -- four of the five are written that way -- and wins only because component
-// styles are injected after this file. Nothing visible rides on which one wins: each copy sets
-// every property below to the same value. They are not identical, though -- all five add
+// styles are injected after this file. Nothing visible rides on which one wins: each of those four
+// sets every property below to the same value. They are not identical, though -- each adds
 // `align-self: flex-start`, which this deliberately does not, because it is right only in a flex
 // column. The About form's button sits in a centred flex row and needs no alignment; the next form
-// in a column does. Removing the copies is a refactor, not this fix. admin-project-form's is the
-// one already gone: its `button[type='submit']` out-specifies this, and since #345, which took its
-// stylesheet over budget, it sets only that alignment.
+// in a column does. The fifth, admin-project-form's, has set only that alignment since #345, which
+// cut the rest to keep its stylesheet within budget, so it relies on this rule for everything else.
+// Removing the other four copies is a refactor, not this fix.
 button[type='submit'] {
   padding: 0.5rem 1.25rem;
   border: none;

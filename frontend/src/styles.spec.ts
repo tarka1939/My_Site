@@ -775,15 +775,39 @@ describe('the admin project form and analytics on a phone (#345)', () => {
   it('wraps a link row where its inputs do not fit side by side, and lets them shrink', () => {
     const row = ruleFor(form(), '.repeatable-row').body;
     expect(declarations(row).get('flex-wrap')).toBe('wrap');
-    expect(declarations(nestedRule(row, 'input').body).get('min-width')).toBe('0');
+    const input = declarations(nestedRule(row, 'input').body);
+    // A basis of 0, as `flex: 1` had, never wraps: the inputs squeeze to a few characters instead.
+    expect(input.get('flex')).toBe('1 1 10rem');
+    expect(input.get('min-width')).toBe('0');
   });
 
-  it('scrolls the project period by itself where a date does not fit, rather than cutting the date short', () => {
-    expect(declarations(ruleFor(form(), '.period').body).get('overflow-x')).toBe('auto');
-    // A width cap on the date input fits it too, but hides the year, even while it is typed.
-    const dateInput = declarations(ruleFor(form(), '.period .field input').body);
-    expect(dateInput.has('max-width')).toBe(false);
-    expect(dateInput.has('width')).toBe(false);
+  it('scrolls a date field by itself where the date does not fit, rather than cutting the date short', () => {
+    const field = declarations(ruleFor(form(), '.period .field').body);
+    expect(field.get('overflow-x')).toBe('auto');
+    // The focus ring's room inside the scroller: 2px of outline at a 2px offset.
+    expect(field.get('padding')).toBe('4px');
+    // A width cap on the date input fits it too, but hides the year, even while it is typed. Any
+    // top-level rule whose subject is a bare `input` reaches the date inputs.
+    const caps = ['width', 'max-width', 'inline-size', 'max-inline-size'];
+    const reaching = rules(form()).filter((rule) =>
+      rule.selector.split(',').some((part) => /(^|\s)input$/.test(part.trim())),
+    );
+    expect(reaching.map((rule) => normaliseSelector(rule.selector))).toContain('.period .field input');
+    for (const rule of reaching) {
+      const decls = declarations(rule.body);
+      expect(caps.filter((name) => decls.has(name)), rule.selector).toEqual([]);
+    }
+  });
+
+  it("leaves Save's look to the global rule, which must therefore keep it", () => {
+    expect([...declarations(ruleFor(form(), "button[type='submit']").body).keys()]).toEqual([
+      'align-self',
+    ]);
+    const global = declarations(ruleFor(globalCss(), "button[type='submit']").body);
+    expect(global.get('background')).toBe('var(--color-accent)');
+    expect(global.get('color')).toBe('var(--color-on-accent)');
+    expect(global.get('padding')).toBe('0.5rem 1.25rem');
+    expect(global.get('border')).toBe('none');
   });
 
   it('breaks the code in the analytics notice where it does not fit', () => {
