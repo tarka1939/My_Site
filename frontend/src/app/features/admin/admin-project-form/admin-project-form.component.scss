@@ -109,11 +109,25 @@ fieldset {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  // A fieldset is never narrower than its content by default (`min-inline-size: min-content`), so
+  // the Links fieldset held the edit form 520px wide on a 320px phone, and the page scrolled
+  // sideways (#345). Zero lets it take the form's width like any other block; what is inside wraps
+  // or shrinks instead.
+  min-inline-size: 0;
 }
 
 // Date inputs have a fixed intrinsic width; stretching them across the fieldset just looks broken.
 .period .field input {
   align-self: flex-start;
+}
+
+// At 200% text a date input is 314px wide, and on a 320px phone the whole form is 256px, so no
+// layout holds one without shrinking the reader's text. Capping the input's width was tried and hid
+// the year, even while it was being typed: Chrome does not scroll a date input's own text. So the
+// date keeps its width and this fieldset scrolls sideways by itself, rather than the page (#345).
+// Wherever a date fits, which at normal text size is every width, there is nothing to scroll.
+.period {
+  overflow-x: auto;
 }
 
 // One row of inputs plus, underneath it, whatever that row has to say for itself.
@@ -123,13 +137,21 @@ fieldset {
   gap: 0.25rem;
 }
 
+// On a wide screen a row is one line, its inputs in equal shares. Where they do not fit side by side
+// at 10rem each, as on a phone, the row wraps: a link's label takes a line, its URL and Remove the
+// next (#345). The gap between those lines is half the gap between rows, so a link's two lines
+// still read as one link.
 .repeatable-row {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
   align-items: center;
 
   input {
-    flex: 1;
+    flex: 1 1 10rem;
+    // A flex item will not shrink below an input's intrinsic width without this, and at 200% text
+    // that width is more than a phone's line.
+    min-width: 0;
   }
 
   button {

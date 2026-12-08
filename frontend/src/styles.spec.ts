@@ -744,6 +744,54 @@ describe('what a visitor typed, on the admin message pages (#339)', () => {
   });
 });
 
+describe('the admin project form and analytics on a phone (#345)', () => {
+  // The project form was 520px wide on a 320px phone at normal text size: a fieldset is never
+  // narrower than its content by default, and a link's row of inputs would neither wrap nor shrink.
+  // At 200% text the date inputs and the analytics notice's code widened their pages too. jsdom
+  // performs no layout, so only the declarations can be checked here; the widths were measured in a
+  // browser.
+  const styles = (component: string) =>
+    stripComments(
+      readFileSync(
+        join(COMPONENT_ROOT, 'features', 'admin', component, `${component}.component.scss`),
+        'utf8',
+      ),
+    );
+  const form = () => styles('admin-project-form');
+  // rules() keeps whatever precedes a nested block in its selector, so the parent's declarations
+  // come along. The selector proper is what follows the last of them.
+  const nestedRule = (body: string, selector: string): Rule => {
+    const match = rules(body).find(
+      (rule) => normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '') === selector,
+    );
+    expect(match, 'no nested rule found for selector: ' + selector).toBeDefined();
+    return match!;
+  };
+
+  it("lets the form's fieldsets shrink to the form", () => {
+    expect(declarations(ruleFor(form(), 'fieldset').body).get('min-inline-size')).toBe('0');
+  });
+
+  it('wraps a link row where its inputs do not fit side by side, and lets them shrink', () => {
+    const row = ruleFor(form(), '.repeatable-row').body;
+    expect(declarations(row).get('flex-wrap')).toBe('wrap');
+    expect(declarations(nestedRule(row, 'input').body).get('min-width')).toBe('0');
+  });
+
+  it('scrolls the project period by itself where a date does not fit, rather than cutting the date short', () => {
+    expect(declarations(ruleFor(form(), '.period').body).get('overflow-x')).toBe('auto');
+    // A width cap on the date input fits it too, but hides the year, even while it is typed.
+    const dateInput = declarations(ruleFor(form(), '.period .field input').body);
+    expect(dateInput.has('max-width')).toBe(false);
+    expect(dateInput.has('width')).toBe(false);
+  });
+
+  it('breaks the code in the analytics notice where it does not fit', () => {
+    const code = declarations(ruleFor(styles('admin-analytics'), 'code').body);
+    expect(code.get('overflow-wrap')).toBe('anywhere');
+  });
+});
+
 // -------------------------------------------------------------------------------------------
 // Fonts
 // -------------------------------------------------------------------------------------------
