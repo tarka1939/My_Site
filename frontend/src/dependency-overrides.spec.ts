@@ -12,10 +12,11 @@ import { dirname, join } from 'node:path';
  * Read from package-lock.json rather than node_modules: the lockfile is committed, so this checks
  * what CI and Netlify install, and needs no install to run.
  */
-const OVERRIDES = [
+const OVERRIDES: { parent: string; child: string; fixedIn: string; advisory: string }[] = [
   // The piscina override under @angular/build (GHSA-67c8-pqhq-4rmx) was removed in #267:
   // @angular/build 21.2.25 pins 5.3.2 itself, and the 'still needed' case below failed and said so.
-  { parent: 'get-uri', child: 'basic-ftp', fixedIn: '6.2.1', advisory: 'GHSA-c475-qrg2-pj4r' },
+  // The basic-ftp override under get-uri (GHSA-c475-qrg2-pj4r, fixed in 6.2.1) was removed in #344
+  // the same way: get-uri 8.0.2 asks for ^6.2.4 itself.
 ];
 
 /** Walk up from cwd to the frontend root, as `api-origin-hints.spec.ts` does; throw, never guess. */
