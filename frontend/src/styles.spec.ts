@@ -744,6 +744,106 @@ describe('what a visitor typed, on the admin message pages (#339)', () => {
   });
 });
 
+describe('the admin project form and analytics on a phone (#345)', () => {
+  // The project form was 520px wide on a 320px phone at normal text size: a fieldset is never
+  // narrower than its content by default, and a link's row of inputs would neither wrap nor shrink.
+  // At 200% text the date inputs and the analytics notice's code widened their pages too. jsdom
+  // performs no layout, so only the declarations can be checked here; the widths were measured in a
+  // browser.
+  const styles = (component: string) =>
+    stripComments(
+      readFileSync(
+        join(COMPONENT_ROOT, 'features', 'admin', component, `${component}.component.scss`),
+        'utf8',
+      ),
+    );
+  const form = () => styles('admin-project-form');
+  // rules() keeps whatever precedes a nested block in its selector, so the parent's declarations
+  // come along. The selector proper is what follows the last of them.
+  const nestedRule = (body: string, selector: string): Rule => {
+    const match = rules(body).find(
+      (rule) => normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '') === selector,
+    );
+    expect(match, 'no nested rule found for selector: ' + selector).toBeDefined();
+    return match!;
+  };
+
+  it("lets the form's fieldsets shrink to the form", () => {
+    expect(declarations(ruleFor(form(), 'fieldset').body).get('min-inline-size')).toBe('0');
+  });
+
+  it('wraps a link row where its inputs do not fit side by side, and lets them shrink', () => {
+    const row = ruleFor(form(), '.repeatable-row').body;
+    expect(declarations(row).get('flex-wrap')).toBe('wrap');
+    const input = declarations(nestedRule(row, 'input').body);
+    // A basis of 0, as `flex: 1` had, never wraps: the inputs squeeze to a few characters instead.
+    expect(input.get('flex')).toBe('1 1 10rem');
+    expect(input.get('min-width')).toBe('0');
+  });
+
+  it('scrolls a date field by itself where the date does not fit, rather than cutting the date short', () => {
+    const field = declarations(ruleFor(form(), '.period .field').body);
+    expect(field.get('overflow-x')).toBe('auto');
+    // Room for the focus ring (2px at a 2px offset) above and below, and the fieldset's own 1rem
+    // across, so the scroller shows as much of the date as the fieldset's whole width would.
+    expect(field.get('padding')).toBe('4px 1rem');
+    expect(field.get('margin')).toBe('-4px -1rem');
+  });
+
+  it('caps the width of no rule that can reach a date input', () => {
+    // A width cap fits the date input too, but hides the year, even while it is typed. Every rule
+    // counts, nested ones and those in a media query too, and a subject of `input` with anything
+    // after it. Checkboxes and the link and image rows' inputs are not dates.
+    // A nested selector applies under every part of its parent's list, and `&` stands for the parent.
+    const nest = (parent: string, child: string) =>
+      parent
+        .split(',')
+        .flatMap((p) =>
+          child.split(',').map((c) => (c.includes('&') ? c.replace(/&/g, p.trim()) : `${p.trim()} ${c.trim()}`)),
+        )
+        .join(', ');
+    const everyRule = (css: string, parent = ''): Rule[] =>
+      rules(css).flatMap((rule) => {
+        const own = normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '');
+        const selector = own.startsWith('@') ? parent : parent ? nest(parent, own) : own;
+        return [{ selector, body: rule.body }, ...everyRule(rule.body, selector)];
+      });
+    // A rule's own declarations, without those of the blocks nested in it.
+    const own = (body: string) => declarations(body.replace(/[^{};]*\{[^{}]*\}/g, ''));
+    // `:not(...)` is set aside before looking for a checkbox: `input:not([type='checkbox'])`
+    // reaches the date inputs.
+    const reachesADate = (part: string) =>
+      /(^|[\s>+~])input(\[[^\]]*\]|:[\w-]+(\([^)]*\))?)*$/.test(part) &&
+      !/checkbox|\.repeatable-row/.test(part.replace(/:not\([^)]*\)/g, ''));
+
+    const reaching = everyRule(form()).filter((rule) =>
+      rule.selector.split(',').some((part) => reachesADate(part.trim())),
+    );
+    expect(reaching.map((rule) => rule.selector)).toContain('.period .field input');
+    const caps = ['width', 'max-width', 'inline-size', 'max-inline-size'];
+    for (const rule of reaching) {
+      const decls = own(rule.body);
+      expect(caps.filter((name) => decls.has(name)), rule.selector).toEqual([]);
+    }
+  });
+
+  it("leaves Save's look to the global rule, which must therefore keep it", () => {
+    expect([...declarations(ruleFor(form(), "button[type='submit']").body).keys()]).toEqual([
+      'align-self',
+    ]);
+    const global = declarations(ruleFor(globalCss(), "button[type='submit']").body);
+    expect(global.get('background')).toBe('var(--color-accent)');
+    expect(global.get('color')).toBe('var(--color-on-accent)');
+    expect(global.get('padding')).toBe('0.5rem 1.25rem');
+    expect(global.get('border')).toBe('none');
+  });
+
+  it('breaks the code in the analytics notice where it does not fit', () => {
+    const code = declarations(ruleFor(styles('admin-analytics'), 'code').body);
+    expect(code.get('overflow-wrap')).toBe('anywhere');
+  });
+});
+
 // -------------------------------------------------------------------------------------------
 // Fonts
 // -------------------------------------------------------------------------------------------

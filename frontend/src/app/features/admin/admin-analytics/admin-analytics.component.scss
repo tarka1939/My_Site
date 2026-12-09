@@ -99,8 +99,11 @@ time {
   overflow-wrap: anywhere;
 }
 
+// `ANALYTICS_ENABLED=true` has nowhere to wrap, and at 200% text it is wider than a phone (#345).
+// It breaks only where it would not fit.
 code {
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 .failure {
