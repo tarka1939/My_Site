@@ -643,22 +643,27 @@ describe('the tag chips', () => {
 });
 
 describe.each([
-  { list: 'admin-projects-list', issue: '#312' },
-  { list: 'admin-messages-list', issue: '#339' },
-])('the $list on a phone ($issue)', ({ list }) => {
+  { list: 'admin-projects-list', issue: '#312', stacks: 'table, tbody, tr, td' },
+  { list: 'admin-messages-list', issue: '#339', stacks: 'table, tbody, tr, td' },
+  // The analytics tables name their rows with a th, which stacks with the cells.
+  { list: 'admin-analytics', issue: '#349', stacks: 'table, tbody, tr, th, td' },
+])('the $list on a phone ($issue)', ({ list, stacks }) => {
   const ADMIN_LIST = join(COMPONENT_ROOT, 'features', 'admin', list);
   const styles = () =>
     stripComments(readFileSync(join(ADMIN_LIST, `${list}.component.scss`), 'utf8'));
   const stacked = () => ruleFor(styles(), '@media (max-width: 40rem)').body;
 
   it('stacks the rows and cells', () => {
-    const decls = declarations(ruleFor(stacked(), 'table, tbody, tr, td').body);
+    const decls = declarations(ruleFor(stacked(), stacks).body);
     expect(decls.get('display')).toBe('block');
 
-    // And no later rule on the same elements puts a table back together.
+    // And no later rule on the same elements puts a table back together, or takes a box out of the
+    // stack: a cell with `display: none` or `contents` can leave the accessibility tree, and the
+    // cells after it would take the wrong column's header. A flex box is still one block in the
+    // stack, as the analytics counts are.
     for (const rule of rules(stacked())) {
-      if (rule.selector.split(',').some((part) => /^(table|tbody|tr|td)\b|\s(tr|td)\b/.test(part.trim()))) {
-        expect(declarations(rule.body).get('display') ?? 'block', rule.selector).toBe('block');
+      if (rule.selector.split(',').some((part) => /^(table|tbody|tr|th|td)\b|\s(tr|th|td)\b/.test(part.trim()))) {
+        expect(declarations(rule.body).get('display') ?? 'block', rule.selector).toMatch(/^(block|flex)$/);
       }
     }
   });
@@ -841,6 +846,50 @@ describe('the admin project form and analytics on a phone (#345)', () => {
   it('breaks the code in the analytics notice where it does not fit', () => {
     const code = declarations(ruleFor(styles('admin-analytics'), 'code').body);
     expect(code.get('overflow-wrap')).toBe('anywhere');
+  });
+});
+
+describe('the analytics counts on a phone (#349)', () => {
+  // The stacked layout's rules that the analytics tables do not share with the two lists, which the
+  // describe.each above checks for all three. jsdom performs no layout, so only the declarations
+  // can be checked here; the widths were measured in a browser.
+  const css = () =>
+    stripComments(
+      readFileSync(
+        join(COMPONENT_ROOT, 'features', 'admin', 'admin-analytics', 'admin-analytics.component.scss'),
+        'utf8',
+      ),
+    );
+  const stacked = () => ruleFor(css(), '@media (max-width: 40rem)').body;
+  const stackedRule = (selector: string) => declarations(ruleFor(stacked(), selector).body);
+
+  it('keeps every number at the right edge, under its name where the two do not fit', () => {
+    const count = stackedRule('td.num');
+    expect(count.get('display')).toBe('flex');
+    expect(count.get('flex-wrap')).toBe('wrap');
+    // Not space-between, which puts a number alone on its line at the left.
+    expect(count.get('justify-content')).toBe('flex-end');
+    // The name takes the line's free space, so on a line of its own it stays at the left.
+    expect(stackedRule('.cell-label').get('margin-right')).toBe('auto');
+    // The bar takes what the name and the number leave.
+    expect(stackedRule('.bar-cell').get('flex')).toBe('1');
+  });
+
+  it("indents a link's count as far as its name", () => {
+    // The name's indent is the table's, from the rule outside the media query.
+    const indent = declarations(ruleFor(css(), '.link-row th').body).get('padding-left');
+    expect(indent).toBeDefined();
+    const linkRow = ruleFor(stacked(), '.link-row').body;
+    expect(declarations(ruleFor(linkRow, 'td').body).get('padding-left')).toBe(indent);
+  });
+
+  it("gives a link's empty Views cell no room", () => {
+    // The template keeps that cell empty, so :empty matches it; the component spec checks that.
+    expect(stackedRule('td:empty').get('padding')).toBe('0');
+  });
+
+  it('breaks a long row name rather than widen the page', () => {
+    expect(stackedRule('tbody th').get('overflow-wrap')).toBe('anywhere');
   });
 });
 
