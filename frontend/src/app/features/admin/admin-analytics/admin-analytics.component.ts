@@ -65,6 +65,20 @@ const PAGE_LABELS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The tables' column names. One source for the header cells and for the labels the stacked phone
+ * layout shows beside each count (#349), as on the project and message lists, so the two cannot
+ * drift apart.
+ */
+const COLUMN = {
+  date: 'Date',
+  page: 'Page',
+  project: 'Project and its links',
+  views: 'Views',
+  visitors: 'Visitors',
+  linkClicks: 'Link clicks',
+} as const;
+
+/**
  * The admin's view of the site's own visit counting (Phase 7c): totals, days, pages and projects
  * for the last 7, 30 or 90 UTC days.
  *
@@ -90,6 +104,7 @@ export class AdminAnalyticsComponent {
    */
   private readonly numbers = new Intl.NumberFormat(inject(LOCALE_ID));
 
+  protected readonly column = COLUMN;
   protected readonly ranges = RANGE_PRESETS;
   protected readonly range = signal<RangePreset>(DEFAULT_RANGE);
   protected readonly state = signal<DashboardState>({ kind: 'loading' });
