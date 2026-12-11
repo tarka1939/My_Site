@@ -69,8 +69,9 @@
             <td role="cell" class="num">
               <span class="cell-label" aria-hidden="true" [attr.data-label]="column.views"></span>
               <!-- The bar repeats the number beside it, so it is hidden from assistive technology.
-                   A wrapper does the row layout: display on the cell itself would stop it being
-                   a table cell. -->
+                   A wrapper does the row layout in the table, where display on the cell itself
+                   would stop it being a table cell. Below 40rem the cell is a block already, and
+                   the SCSS makes the cell itself a row of label, bar and number. -->
               <div class="bar-cell">
                 <span class="bar-track" aria-hidden="true">
                   <span class="bar" [style.width.%]="barWidth(day.views, view.maxViews)"></span>

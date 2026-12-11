@@ -123,6 +123,30 @@ function declarations(body: string): Map<string, string> {
   return map;
 }
 
+// A nested selector applies under every part of its parent's list, and `&` stands for the parent.
+const nest = (parent: string, child: string) =>
+  parent
+    .split(',')
+    .flatMap((p) =>
+      child.split(',').map((c) => (c.includes('&') ? c.replace(/&/g, p.trim()) : `${p.trim()} ${c.trim()}`)),
+    )
+    .join(', ');
+
+/**
+ * Every rule, nested ones too, each with its full selector. An @-rule passes its parent's selector
+ * through. rules() keeps whatever precedes a nested block in its selector, so the parent's
+ * declarations come along; the selector proper is what follows the last of them.
+ */
+const everyRule = (css: string, parent = ''): Rule[] =>
+  rules(css).flatMap((rule) => {
+    const last = normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '');
+    const selector = last.startsWith('@') ? parent : parent ? nest(parent, last) : last;
+    return [{ selector, body: rule.body }, ...everyRule(rule.body, selector)];
+  });
+
+/** A rule's own declarations, without those of the blocks nested in it. */
+const own = (body: string) => declarations(body.replace(/[^{};]*\{[^{}]*\}/g, ''));
+
 const globalCss = () => stripComments(readFileSync(REPO_STYLES, 'utf8'));
 
 /**
@@ -643,11 +667,13 @@ describe('the tag chips', () => {
 });
 
 describe.each([
-  { list: 'admin-projects-list', issue: '#312', stacks: 'table, tbody, tr, td' },
-  { list: 'admin-messages-list', issue: '#339', stacks: 'table, tbody, tr, td' },
+  // `flex` names the stacked rules that may make a cell a flex box: a label and its value side by
+  // side, still one block in the stack.
+  { list: 'admin-projects-list', issue: '#312', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
+  { list: 'admin-messages-list', issue: '#339', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
   // The analytics tables name their rows with a th, which stacks with the cells.
-  { list: 'admin-analytics', issue: '#349', stacks: 'table, tbody, tr, th, td' },
-])('the $list on a phone ($issue)', ({ list, stacks }) => {
+  { list: 'admin-analytics', issue: '#349', stacks: 'table, tbody, tr, th, td', flex: ['td.num'] },
+])('the $list on a phone ($issue)', ({ list, stacks, flex }) => {
   const ADMIN_LIST = join(COMPONENT_ROOT, 'features', 'admin', list);
   const styles = () =>
     stripComments(readFileSync(join(ADMIN_LIST, `${list}.component.scss`), 'utf8'));
@@ -657,13 +683,31 @@ describe.each([
     const decls = declarations(ruleFor(stacked(), stacks).body);
     expect(decls.get('display')).toBe('block');
 
-    // And no later rule on the same elements puts a table back together, or takes a box out of the
-    // stack: a cell with `display: none` or `contents` can leave the accessibility tree, and the
-    // cells after it would take the wrong column's header. A flex box is still one block in the
-    // stack, as the analytics counts are.
-    for (const rule of rules(stacked())) {
-      if (rule.selector.split(',').some((part) => /^(table|tbody|tr|th|td)\b|\s(tr|th|td)\b/.test(part.trim()))) {
-        expect(declarations(rule.body).get('display') ?? 'block', rule.selector).toMatch(/^(block|flex)$/);
+    // And no other stacked rule on a part of the table puts the table back together, lays a row's
+    // cells side by side again, or takes a box out of the stack: a cell with `display: none` or
+    // `contents` can leave the accessibility tree, and the cells after it would take the wrong
+    // column's header. Nested rules count. A rule reaches a part when the last compound of its
+    // selector names a table element, or a class the template puts on one.
+    const html = readFileSync(join(ADMIN_LIST, `${list}.component.html`), 'utf8');
+    const partClasses = new Set(
+      [...html.matchAll(/<(?:table|thead|tbody|tr|th|td)\b[^>]*?\sclass="([^"]*)"/g)].flatMap((match) =>
+        match[1].split(/\s+/),
+      ),
+    );
+    const reachesAPart = (part: string) => {
+      const subject = part.trim().split(/[\s>+~]+/).pop() ?? '';
+      return (
+        /^(table|thead|tbody|tr|th|td)\b/.test(subject) ||
+        [...subject.matchAll(/\.([\w-]+)/g)].some(([, name]) => partClasses.has(name))
+      );
+    };
+    const reaching = everyRule(stacked()).filter((rule) => rule.selector.split(',').some(reachesAPart));
+    expect(reaching.map((rule) => rule.selector)).toContain(normaliseSelector(stacks));
+    for (const rule of reaching) {
+      const display = own(rule.body).get('display');
+      if (display !== undefined) {
+        const allowed = flex.includes(rule.selector) ? ['block', 'flex'] : ['block'];
+        expect(allowed, rule.selector).toContain(display);
       }
     }
   });
@@ -799,22 +843,6 @@ describe('the admin project form and analytics on a phone (#345)', () => {
     // A width cap fits the date input too, but hides the year, even while it is typed. Every rule
     // counts, nested ones and those in a media query too, and a subject of `input` with anything
     // after it. Checkboxes and the link and image rows' inputs are not dates.
-    // A nested selector applies under every part of its parent's list, and `&` stands for the parent.
-    const nest = (parent: string, child: string) =>
-      parent
-        .split(',')
-        .flatMap((p) =>
-          child.split(',').map((c) => (c.includes('&') ? c.replace(/&/g, p.trim()) : `${p.trim()} ${c.trim()}`)),
-        )
-        .join(', ');
-    const everyRule = (css: string, parent = ''): Rule[] =>
-      rules(css).flatMap((rule) => {
-        const own = normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '');
-        const selector = own.startsWith('@') ? parent : parent ? nest(parent, own) : own;
-        return [{ selector, body: rule.body }, ...everyRule(rule.body, selector)];
-      });
-    // A rule's own declarations, without those of the blocks nested in it.
-    const own = (body: string) => declarations(body.replace(/[^{};]*\{[^{}]*\}/g, ''));
     // `:not(...)` is set aside before looking for a checkbox: `input:not([type='checkbox'])`
     // reaches the date inputs.
     const reachesADate = (part: string) =>
