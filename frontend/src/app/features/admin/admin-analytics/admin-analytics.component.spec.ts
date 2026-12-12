@@ -322,6 +322,66 @@ describe('AdminAnalyticsComponent', () => {
         }
       }
     });
+
+    it('states every table role in the markup, where the phone layout cannot change it', async () => {
+      // Below 40rem the SCSS sets `display` on every part of these tables (#349), and some browsers
+      // then drop a table's semantics unless the roles are written out.
+      await renderWith(SUMMARY);
+
+      for (const table of host().querySelectorAll('table')) {
+        const expectRole = (selector: string, role: string) => {
+          const roles = [...table.querySelectorAll(selector)].map((element) => element.getAttribute('role'));
+          expect(roles.length, selector).toBeGreaterThan(0);
+          expect(roles, selector).toEqual(Array(roles.length).fill(role));
+        };
+        expect(table.getAttribute('role')).toBe('table');
+        expectRole('thead, tbody', 'rowgroup');
+        expectRole('tr', 'row');
+        expectRole('thead th', 'columnheader');
+        expectRole('tbody th', 'rowheader');
+        expectRole('td', 'cell');
+      }
+    });
+
+    it("labels each count with its column's header, for the phone layout to draw", async () => {
+      await renderWith(SUMMARY);
+
+      const headers: Record<string, string[]> = {
+        'By day': ['Date', 'Views', 'Visitors', 'Link clicks'],
+        'By page': ['Page', 'Views'],
+        'By project': ['Project and its links', 'Views', 'Link clicks'],
+      };
+      let emptyCells = 0;
+      for (const [heading, names] of Object.entries(headers)) {
+        const table = tableUnder(heading);
+        expect([...table.querySelectorAll('thead th')].map((th) => th.textContent?.trim())).toEqual(names);
+        for (const row of table.querySelectorAll<HTMLTableRowElement>('tbody tr')) {
+          const cells = [...row.cells];
+          // A cell for every column, the empty one included, so each count keeps its header.
+          expect(cells).toHaveLength(names.length);
+          // The row's name opens its block as a heading would, and has no label.
+          expect(cells[0].querySelector('.cell-label')).toBeNull();
+          for (const [index, cell] of cells.entries()) {
+            if (index === 0) continue;
+            if (cell.textContent?.trim() === '') {
+              // A link's Views cell. Nothing at all in it, not even a space, or the SCSS's :empty
+              // would miss it and the stacked layout would give it a blank line.
+              expect(cell.childNodes).toHaveLength(0);
+              emptyCells++;
+              continue;
+            }
+            const label = cell.querySelector('.cell-label');
+            expect(label?.getAttribute('data-label'), `${heading}: ${cell.textContent}`).toBe(names[index]);
+            // Hidden, because a screen reader has the header row, and empty, so the cell's text is
+            // still the count alone. The SCSS draws the word.
+            expect(label?.getAttribute('aria-hidden')).toBe('true');
+            expect(label?.textContent).toBe('');
+          }
+        }
+      }
+      // One per link: Equalizer's and the deleted project's.
+      expect(emptyCells).toBe(2);
+    });
   });
 
   describe('a range with nothing in it', () => {
