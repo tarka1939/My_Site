@@ -240,12 +240,14 @@ class ClientIpResolverTest {
     @Test
     void aTrustedProxyBlockTrustsOnlyPeersOfItsOwnFamily() {
         // Each peer below spells the start of the other family's block, and neither is a proxy.
-        // Up to Spring Security 7.1.1, IpAddressMatcher compared leading bits across families:
-        // 198.51.100.0/24 matched c633:6400::1, and a /64 threw ArrayIndexOutOfBoundsException on
-        // any IPv4 peer. This class does not catch that, so under production's two /64s an IPv4
-        // peer's request failed with a 500. 7.1.3 answers false both ways (#352), and this fails if
-        // a later version goes back on that. Until 7.1.3 a test here pinned the old behaviour, as
-        // the reason a /0 is refused whatever its family; the test above still refuses both.
+        // Spring Security 7.1.0 and 7.1.1, which this project ran until #352, compared leading
+        // bits across families, against IpAddressMatcher's own documented contract. A /64 threw
+        // ArrayIndexOutOfBoundsException on the one IPv4 address that spells its first 32 bits,
+        // which ClientIpResolver does not catch, so that peer would have got a 500. An IPv4 block
+        // trusted any IPv6 peer that spells its prefix, so with an IPv4 block in trusted-proxies
+        // that peer could have forged its client address. 7.1.3 answers false both ways, and each
+        // half below fails on 7.1.1 on its own. Until #352 a test here pinned the old behaviour,
+        // as the reason a /0 is refused whatever its family; the test above still refuses both.
         ClientIpResolver ipv6Proxies = new ClientIpResolver(
             "2a01:4f8:c012:8ba::/64,2a01:4f9:c012:f2aa::/64", CF_HEADER, 0);
         assertThat(ipv6Proxies.resolve(request("42.1.4.248", "203.0.113.7", null)))

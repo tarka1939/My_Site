@@ -25,7 +25,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 /**
- * pom.xml overrides some of the versions Spring Boot's parent manages, to take a library past an
+ * pom.xml may override versions Spring Boot's parent manages, to take a library past an
  * advisory before the parent does (#272). An override outlives its reason silently, and worse
  * than its npm counterpart: a Maven version property pins rather than sets a floor, so once the
  * parent moves past it, it holds the library <em>back</em>. So each override is listed here with
