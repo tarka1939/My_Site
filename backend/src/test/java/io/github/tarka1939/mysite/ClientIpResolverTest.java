@@ -9,7 +9,6 @@ import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.security.web.util.matcher.IpAddressMatcher;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -239,13 +238,24 @@ class ClientIpResolverTest {
     }
 
     @Test
-    void anIpv4SlashZeroWouldHaveMatchedIpv6Peers_whichIsWhyItIsRejectedRatherThanTreatedAsInert() {
-        // The reason the check above is not "harmless on an IPv6-only host". Spring Security's
-        // IpAddressMatcher, driven directly here rather than reasoned about: 0.0.0.0/0 matches an
-        // IPv6 peer, so an operator reasoning "we only speak v6, a v4 /0 cannot match anything"
-        // would be wrong. If this ever stops holding, the /0 rejection is still correct and this
-        // test is what says why it was written.
-        assertThat(new IpAddressMatcher("0.0.0.0/0").matches("2a01:4f9:3051:4119::159")).isTrue();
+    void aTrustedProxyBlockTrustsOnlyPeersOfItsOwnFamily() {
+        // Each peer below spells the start of the other family's block, and neither is a proxy.
+        // Up to Spring Security 7.1.1, IpAddressMatcher compared leading bits across families:
+        // 198.51.100.0/24 matched c633:6400::1, and a /64 threw ArrayIndexOutOfBoundsException on
+        // any IPv4 peer. This class does not catch that, so under production's two /64s an IPv4
+        // peer's request failed with a 500. 7.1.3 answers false both ways (#352), and this fails if
+        // a later version goes back on that. Until 7.1.3 a test here pinned the old behaviour, as
+        // the reason a /0 is refused whatever its family; the test above still refuses both.
+        ClientIpResolver ipv6Proxies = new ClientIpResolver(
+            "2a01:4f8:c012:8ba::/64,2a01:4f9:c012:f2aa::/64", CF_HEADER, 0);
+        assertThat(ipv6Proxies.resolve(request("42.1.4.248", "203.0.113.7", null)))
+            .as("an IPv4 peer is not in an IPv6 block, even one whose first 32 bits it spells")
+            .isEqualTo("42.1.4.248");
+
+        ClientIpResolver ipv4Proxies = new ClientIpResolver(PROXY_CIDR, CF_HEADER, 0);
+        assertThat(ipv4Proxies.resolve(request("c633:6400::1", "203.0.113.7", null)))
+            .as("an IPv6 peer is not in an IPv4 block, even one whose first 24 bits it spells")
+            .isEqualTo("c633:6400::1");
     }
 
     @Test
