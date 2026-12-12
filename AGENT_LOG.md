@@ -1776,8 +1776,8 @@ about "a silent downgrade to the exposure this allowlist exists to prevent", and
 that same reading across to the CIDR notation for the same idea. Review measured the consequence on
 the real matcher instead of reasoning about it: `0.0.0.0/0` matches IPv6 peers, so "we are IPv6-only,
 a v4 /0 is inert" would have been wrong. There is now a test driving `IpAddressMatcher` directly to
-record that. (Update 2026-12-13, #352: that held for Spring Security 7.1.0 and 7.1.1 only, against
-the class's own documented contract, and 7.1.3 restores the contract. The test was replaced by one
+record that. (Update 2026-12-13, #352: that held for Spring Security 7.1.0 and 7.1.1, the versions
+this project ran, against the class's own documented contract, and 7.1.3 restores the contract. The test was replaced by one
 that holds `ClientIpResolver` to it; the `/0` refusal stands, since a `/0` still trusts every
 caller of its own family.)
 
