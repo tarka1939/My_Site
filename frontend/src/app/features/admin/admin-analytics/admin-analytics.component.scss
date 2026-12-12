@@ -109,3 +109,96 @@ code {
 .failure {
   color: var(--color-error);
 }
+
+// Phones (#349): one stacked block per row, as on the project and message lists (#312, #339) and at
+// their breakpoint; admin-projects-list.component.scss has the reasoning behind the rules the three
+// share. At 200% text the By day table is 606px wide, and a 320px phone has 256px inside main's
+// gutters, so no table layout fits there. A media query's rem is the browser's own text size, so a
+// reader who doubles that doubles the breakpoint with it, and page zoom narrows the viewport
+// instead.
+//
+// Above the breakpoint none of this applies, and the tables are as they were.
+@media (max-width: 40rem) {
+  table,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  // Off screen but never `display: none`: the header row is where a screen reader gets each
+  // count's column name, in this layout as in the table.
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  // The rule between rows moves from the cells to the block, so each row is one unit.
+  tbody tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-hairline);
+  }
+
+  // No side padding, so a block lines up with the heading above it.
+  th,
+  td {
+    padding: 0.25rem 0;
+    border-bottom: 0;
+  }
+
+  // The day, page or project leads its block. A title with no space in it breaks where it must
+  // rather than widen the page.
+  tbody th {
+    font-weight: var(--weight-emphasis);
+    overflow-wrap: anywhere;
+  }
+
+  // A link stays indented under its project, in the body weight, as one of its lines. Its name
+  // keeps the table's indent, and its count takes the same one.
+  .link-row {
+    th {
+      font-weight: var(--weight-body);
+    }
+
+    td {
+      padding-left: 1.5rem;
+    }
+  }
+
+  // A count on a line of its own, its column's name at the left and the number at the right edge,
+  // where the table had it, so the counts still line up down the page. Where both do not fit, as
+  // with 200% text under an indented link, the number drops under its name and keeps to the right.
+  td.num {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    column-gap: 0.5rem;
+  }
+
+  // The bar takes what the name and the number leave.
+  .bar-cell {
+    flex: 1;
+  }
+
+  // A link row's Views cell, empty on purpose, takes no room.
+  td:empty {
+    padding: 0;
+  }
+
+  // Muted: 5.99:1 light / 5.91:1 dark on the page ground, per the token's note in styles.scss.
+  .cell-label {
+    margin-right: auto;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+
+    &::before {
+      content: attr(data-label);
+    }
+  }
+}
