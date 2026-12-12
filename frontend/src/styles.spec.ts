@@ -144,8 +144,15 @@ const everyRule = (css: string, parent = ''): Rule[] =>
     return [{ selector, body: rule.body }, ...everyRule(rule.body, selector)];
   });
 
-/** A rule's own declarations, without those of the blocks nested in it. */
-const own = (body: string) => declarations(body.replace(/[^{};]*\{[^{}]*\}/g, ''));
+/** A rule's own declarations, without those of the blocks nested in it, however deep. */
+const own = (body: string) => {
+  let flat = body;
+  for (let previous = ''; previous !== flat; ) {
+    previous = flat;
+    flat = flat.replace(/[^{};]*\{[^{}]*\}/g, '');
+  }
+  return declarations(flat);
+};
 
 const globalCss = () => stripComments(readFileSync(REPO_STYLES, 'utf8'));
 
@@ -679,6 +686,39 @@ describe.each([
     stripComments(readFileSync(join(ADMIN_LIST, `${list}.component.scss`), 'utf8'));
   const stacked = () => ruleFor(styles(), '@media (max-width: 40rem)').body;
 
+  // The classes the template puts on a table, thead, tbody, tr, th or td, written out or bound
+  // with [class.x], as the analytics project's row header is with `muted`.
+  const partClasses = () => {
+    const html = readFileSync(join(ADMIN_LIST, `${list}.component.html`), 'utf8');
+    const tags = [...html.matchAll(/<(?:table|thead|tbody|tr|th|td)\b[^>]*>/g)].map((match) => match[0]);
+    return new Set(
+      tags.flatMap((tag) => [
+        ...[...tag.matchAll(/\sclass="([^"]*)"/g)].flatMap((match) => match[1].split(/\s+/)),
+        ...[...tag.matchAll(/\[class\.([\w-]+)\]/g)].map((match) => match[1]),
+      ]),
+    );
+  };
+
+  /**
+   * Every rule in `css`, nested ones too, that reaches a part of the table, with the parts of its
+   * selector list that do. A part is reached when the last compound of a selector names a table
+   * element, or one of the template's classes on one. A pseudo-element is a box of its own.
+   */
+  const reachingParts = (css: string) => {
+    const classes = partClasses();
+    const reaches = (part: string) => {
+      const subject = part.split(/[\s>+~]+/).pop() ?? '';
+      return (
+        !subject.includes('::') &&
+        (/^(table|thead|tbody|tr|th|td)\b/.test(subject) ||
+          [...subject.matchAll(/\.([\w-]+)/g)].some(([, name]) => classes.has(name)))
+      );
+    };
+    return everyRule(css)
+      .map((rule) => ({ ...rule, parts: rule.selector.split(',').map((part) => part.trim()).filter(reaches) }))
+      .filter((rule) => rule.parts.length > 0);
+  };
+
   it('stacks the rows and cells', () => {
     const decls = declarations(ruleFor(stacked(), stacks).body);
     expect(decls.get('display')).toBe('block');
@@ -686,27 +726,13 @@ describe.each([
     // And no other stacked rule on a part of the table puts the table back together, lays a row's
     // cells side by side again, or takes a box out of the stack: a cell with `display: none` or
     // `contents` can leave the accessibility tree, and the cells after it would take the wrong
-    // column's header. Nested rules count. A rule reaches a part when the last compound of its
-    // selector names a table element, or a class the template puts on one.
-    const html = readFileSync(join(ADMIN_LIST, `${list}.component.html`), 'utf8');
-    const partClasses = new Set(
-      [...html.matchAll(/<(?:table|thead|tbody|tr|th|td)\b[^>]*?\sclass="([^"]*)"/g)].flatMap((match) =>
-        match[1].split(/\s+/),
-      ),
-    );
-    const reachesAPart = (part: string) => {
-      const subject = part.trim().split(/[\s>+~]+/).pop() ?? '';
-      return (
-        /^(table|thead|tbody|tr|th|td)\b/.test(subject) ||
-        [...subject.matchAll(/\.([\w-]+)/g)].some(([, name]) => partClasses.has(name))
-      );
-    };
-    const reaching = everyRule(stacked()).filter((rule) => rule.selector.split(',').some(reachesAPart));
+    // column's header. Flex only where every part the rule reaches is one the list names.
+    const reaching = reachingParts(stacked());
     expect(reaching.map((rule) => rule.selector)).toContain(normaliseSelector(stacks));
     for (const rule of reaching) {
-      const display = own(rule.body).get('display');
+      const display = own(rule.body).get('display')?.replace(/\s*!important$/, '');
       if (display !== undefined) {
-        const allowed = flex.includes(rule.selector) ? ['block', 'flex'] : ['block'];
+        const allowed = rule.parts.every((part) => flex.includes(part)) ? ['block', 'flex'] : ['block'];
         expect(allowed, rule.selector).toContain(display);
       }
     }
@@ -714,17 +740,16 @@ describe.each([
 
   it('keeps the header row in the accessibility tree, off screen rather than removed', () => {
     // In the stacked layout a screen reader gets each value's column name from the header row
-    // alone, since the visible labels are aria-hidden. `display: none` or `visibility: hidden` on
-    // any part of the table's structure would take every name away, and the DOM would not change.
-    // The rules outside the media block apply in that layout too.
-    const structural = [...rules(styles()), ...rules(stacked())].filter((rule) =>
-      rule.selector.split(',').some((part) => /^(table|thead|tbody|tr|th)\b/.test(part.trim())),
-    );
-    expect(structural.length).toBeGreaterThan(0);
+    // alone, since the visible labels are aria-hidden. Hiding any part of the table, a cell
+    // included, would take names away or give the cells after it the wrong ones, and the DOM would
+    // not change. The rules outside the media block apply in that layout too, and are read here
+    // with it.
+    const structural = reachingParts(styles());
+    expect(structural.map((rule) => rule.selector)).toContain(normaliseSelector(stacks));
     for (const rule of structural) {
-      const decls = declarations(rule.body);
+      const decls = own(rule.body);
       // Matched at the start, so `!important` cannot hide a match.
-      expect(decls.get('display') ?? '', rule.selector).not.toMatch(/^none\b/);
+      expect(decls.get('display') ?? '', rule.selector).not.toMatch(/^(none|contents)\b/);
       expect(decls.get('visibility') ?? '', rule.selector).not.toMatch(/^(hidden|collapse)\b/);
     }
     // Off screen: without the clip, the headers are drawn over the first block.
