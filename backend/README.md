@@ -1,6 +1,6 @@
 # /backend
 
-Spring Boot 4.1.1 app (Maven, JDK 25). See `PROJECT_TODO.md` for the phase plan and
+Spring Boot 4.1.3 app (Maven, JDK 25). See `PROJECT_TODO.md` for the phase plan and
 `backend/CLAUDE.md` for build/run/test.
 
 ## Status

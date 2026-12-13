@@ -17,7 +17,6 @@ import java.util.stream.Stream;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 
-import org.apache.catalina.util.ServerInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -26,7 +25,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 /**
- * pom.xml overrides some of the versions Spring Boot's parent manages, to take a library past an
+ * pom.xml may override versions Spring Boot's parent manages, to take a library past an
  * advisory before the parent does (#272). An override outlives its reason silently, and worse
  * than its npm counterpart: a Maven version property pins rather than sets a floor, so once the
  * parent moves past it, it holds the library <em>back</em>. So each override is listed here with
@@ -57,16 +56,16 @@ class DependencyOverridesTest {
         }
     }
 
-    static final List<VersionOverride> OVERRIDES = List.of(
-        new VersionOverride("tomcat.version", "11.0.25",
-            "#272: GHSA-h3x4-894j-xpx5, GHSA-9xv2-5v5q-p794 and GHSA-gcx9-497g-6cp6",
-            () -> List.of(ServerInfo.getServerNumber())),
-        new VersionOverride("jackson-bom.version", "3.1.7",
-            "#272: nine advisories against jackson-core and jackson-databind 3.1.4, the last fixed in 3.1.7",
-            () -> List.of(
-                tools.jackson.core.json.PackageVersion.VERSION.toString(),
-                tools.jackson.databind.cfg.PackageVersion.VERSION.toString()))
-    );
+    /**
+     * Empty since #352. Boot 4.1.3 manages Tomcat 11.0.27 and Jackson 3.1.8, past the two #272
+     * added, and this class's still-needed check failed for both and said so. Each was:
+     * {@code tomcat.version}, fixed in 11.0.25 (GHSA-h3x4-894j-xpx5, GHSA-9xv2-5v5q-p794 and
+     * GHSA-gcx9-497g-6cp6), read back with {@code org.apache.catalina.util.ServerInfo};
+     * {@code jackson-bom.version}, fixed in 3.1.7 (nine advisories against jackson-core and
+     * jackson-databind 3.1.4), read back from each module's {@code PackageVersion}. A new override
+     * goes here the same way, or the first test below fails.
+     */
+    static final List<VersionOverride> OVERRIDES = List.of();
 
     static Stream<VersionOverride> overrides() {
         return OVERRIDES.stream();
@@ -118,7 +117,9 @@ class DependencyOverridesTest {
         assertThatIllegalArgumentException().isThrownBy(() -> atLeast("11.0.25-M1", "11.0.25"));
     }
 
-    @ParameterizedTest(name = "{0}")
+    // allowZeroInvocations: JUnit otherwise fails a parameterized test that runs no case, and with
+    // no override there is none to run. The first test above still holds the list to pom.xml.
+    @ParameterizedTest(name = "{0}", allowZeroInvocations = true)
     @MethodSource("overrides")
     void eachOverride_leavesNoVersionOlderThanItsFix(VersionOverride override) {
         assertThat(override.inUse().get())
@@ -127,7 +128,7 @@ class DependencyOverridesTest {
             .allMatch(version -> atLeast(version, override.fixedIn()));
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "{0}", allowZeroInvocations = true)
     @MethodSource("overrides")
     void eachOverride_isStillNeeded(VersionOverride override) {
         String parentVersion = parentManaged().get(override.property());
