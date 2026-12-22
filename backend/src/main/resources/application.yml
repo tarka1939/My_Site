@@ -53,6 +53,15 @@ app:
     # No other setting goes with it. The salt is generated in memory and never configured, on
     # purpose (the 2026-10-18 ADR): a configured salt would be a stored one.
     enabled: ${ANALYTICS_ENABLED:false}
+  proposals:
+    # Phase 7e's review inbox (#356), under the same flag pattern as the two above. Off here, so
+    # every profile inherits the closed default. While off, no key opens POST /api/v1/proposals and
+    # the admin endpoints 404. The V13 table exists either way, empty.
+    enabled: ${PROPOSALS_ENABLED:false}
+    # The submit-only key callers send in X-Proposal-Key. No default. Ignored while the inbox is
+    # off, and required once it is on: ProposalKeyAuthorizationManager fails startup without it, as
+    # GithubSignatureVerifier does for the webhook secret.
+    submission-key: ${PROPOSALS_SUBMISSION_KEY:}
   cors:
     # Issue #44. Exact origins, comma-separated -- no wildcards, and a wildcard entry fails
     # startup rather than being quietly honoured (SecurityConfig#parseAllowedOrigins). The

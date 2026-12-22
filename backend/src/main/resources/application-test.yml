@@ -54,6 +54,11 @@ app:
     # shared rate limiter. The analytics tests that need it on set it per-context, which outranks
     # this; the flag-off test relies on this pin and on the base default agreeing.
     enabled: false
+  proposals:
+    # Off, explicitly, for the same reason as github-sync above: an exported PROPOSALS_ENABLED=true
+    # with no key fails every context at startup. The proposal tests set both per-context.
+    enabled: false
+    submission-key: ""
   jwt:
     # Fixed test secret so @SpringBootTest contexts can resolve app.jwt.secret without an
     # env var -- deliberately not the dev default, to keep test config self-contained.
