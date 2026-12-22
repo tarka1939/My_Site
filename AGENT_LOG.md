@@ -309,7 +309,7 @@ Copy this block per entry:
 
 <!-- Add entries below, most recent first -->
 
-## 2026-12-22 - Dispatched session: a contract promise the filter chain could not keep (#356)
+## 2026-12-22 - Dispatched session: a contract promise the filter chain could not keep (#356, PR #357)
 
 **Task given:** Let content changes reach the site from outside, with the owner approving each one.
 
