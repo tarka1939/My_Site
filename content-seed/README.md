@@ -1,6 +1,6 @@
 # content-seed
 
-Applies the portfolio's seven project entries to a running backend through the real HTTP API.
+Applies the portfolio's twelve project entries to a running backend through the real HTTP API.
 
 `projects.json` is the content. `seed.mjs` is the mechanism. They are separate on purpose: the
 copy is meant to be edited, and editing it should never require reading the script.
@@ -11,11 +11,12 @@ is changed in the admin, copy the change back here.
 
 ---
 
-## Three entries in `projects.json` are not signed off yet
+## Eight entries in `projects.json` are not signed off yet
 
-The December 2026 refresh rewrote System Equalizer and added VCMI Gameplay Features and Cultures
-Unified. Those three wait for the owner's approval, as does the "Selected projects" part of
-`about.md`.
+The December 2026 refresh rewrote System Equalizer and added seven entries, each marked "New
+2026-12-22" in its `_draft` note. Those eight wait for the owner's approval, as does the "Selected
+projects" part of `about.md`. Some describe a private repository: the owner asked for that on
+2026-12-22, with links only to what is public.
 
 The other four are as the owner approved them on 2026-08-17 (4e961f0) and confirmed as published on
 2026-10-14 (#49). Their descriptions were transcribed from `docs/CONTENT_DRAFT.md` on branch `phase6/content-draft`,
@@ -25,7 +26,7 @@ So:
 
 - **`projects.json` is the source of truth for what the site says.** Edit it, then re-run. The
   script never writes copy of its own and never edits the file.
-- The file carries `"_signedOff": false` until the owner approves the three entries above. While it
+- The file carries `"_signedOff": false` until the owner approves the eight entries above. While it
   is false, every run prints an `UNSIGNED-OFF COPY` banner, and nothing else changes. Setting it is
   the owner's call.
 - Two entries carry **no dates at all, by decision** (both coursework entries). That is not an
@@ -87,7 +88,7 @@ export SEED_ADMIN_USERNAME=admin
 export SEED_ADMIN_PASSWORD=...          # never committed, never defaulted
 
 node content-seed/seed.mjs --dry-run    # show the plan, write nothing
-node content-seed/seed.mjs              # create or update all seven
+node content-seed/seed.mjs              # create or update all twelve
 node content-seed/seed.mjs --remove     # delete stored projects whose title is in the data file
 node content-seed/seed.mjs --help
 ```
@@ -159,8 +160,8 @@ with no tags (#148).
 ## Idempotency
 
 **Titles are the seed's identity.** A run matches each record against stored projects by exact
-title: found means `PUT` (a full replacement), not found means `POST`. Running it twice leaves seven
-projects, not fourteen. Running it after editing `projects.json` updates the seven in place, which is
+title: found means `PUT` (a full replacement), not found means `POST`. Running it twice leaves twelve
+projects, not twenty-four. Running it after editing `projects.json` updates the twelve in place, which is
 what makes the file a source of truth rather than a one-shot import.
 
 Title matching is used because the API offers nothing better: there is no external-id or slug
@@ -179,7 +180,7 @@ Known failure modes, stated plainly:
   because the script genuinely cannot tell it apart from something a human made. Delete it by hand.
 - **A hand-made project with one of these exact titles would be adopted** - overwritten by a normal
   run, deleted by `--remove`. This is the one case where "never touches what it didn't create"
-  depends on titles not colliding. The seven titles are distinctive enough that this is unlikely,
+  depends on titles not colliding. The twelve titles are distinctive enough that this is unlikely,
   but it is a real limit of title matching rather than something the script defends against.
 - **Two stored projects sharing a seeded title is ambiguous, so the run refuses** rather than
   picking one - in **both** modes. `--remove` used to delete both silently, which turned a title
@@ -232,8 +233,8 @@ against the contract as it stands: bare URL strings.
 
 When it does land, the change here is mechanical rather than a rewrite:
 
-- `projects.json` - three URLs in total across all seven entries (two on System Equalizer, one on
-  Counter App; the other five entries have `"images": []`). Each becomes an object with an `alt`
+- `projects.json` - a handful of URLs, two of them on System Equalizer; most entries have
+  `"images": []`. Each becomes an object with an `alt`
   string. The alt text itself is **new copy that has to be written and approved**, which is the
   real cost, not the format change.
 - `seed.mjs` - one validation branch, the block commented `images` in `validate()`. Nothing else

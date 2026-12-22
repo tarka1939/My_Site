@@ -1,7 +1,7 @@
 {
   "_README": "content-seed/README.md",
   "_source": "docs/CONTENT_DRAFT.md on branch My_Site/phase6/content-draft (6c55446)",
-  "_warning": "NOT SIGNED OFF since the December 2026 refresh: System Equalizer was rewritten, and Cultures Unified and VCMI Gameplay Features are new. Those three wait for the owner's approval; set _signedOff back to true once given. The other four entries are unchanged since the owner approved them on 2026-08-17. Edit this file - it is the source of truth for what the site says, and seed.mjs never edits copy of its own.",
+  "_warning": "NOT SIGNED OFF since the December 2026 refresh: System Equalizer was rewritten and seven entries are new (Kartografia, gnss-spp, GachaPlanner, VCMI Gameplay Features, Cultures Unified, the Claude guide and the Palworld mods). They wait for the owner's approval; set _signedOff back to true once given. The other four entries are unchanged since the owner approved them on 2026-08-17. Edit this file - it is the source of truth for what the site says, and seed.mjs never edits copy of its own.",
   "_signedOff": false,
   "_descriptionFormat": "description is an array of paragraphs, one unbroken string each. seed.mjs joins them with a blank line and appends a trailing newline, which is the structure the draft's YAML literal block scalar expressed; the differences from the draft are that its intra-paragraph line wrapping has been reflowed away (see _lineWrapping) and that its em and en dashes became the keyboard '-' (#301). The words are the draft's, unchanged. JSON has no multi-line string literal, and this file exists to be read and edited by a human.",
   "_lineWrapping": "The source draft hard-wraps its prose at ~90 columns; this file is REFLOWED, so paragraphs are single unbroken strings and wrap to whatever width the reader has. That was deliberate when it was done (b58d170, merged 2026-08-10 in #100): the detail page then rendered description as plain text with white-space: pre-wrap, which preserves *single* newlines as forced line breaks, not just blank lines - so transcribing the draft's wrapping verbatim would have pinned every paragraph to a hard break every ~92 characters regardless of viewport. 78 of the draft's wrapping newlines were replaced with single spaces across the five entries. No word changed and no length changed (one character swapped for another); none sat next to a hyphen or existing whitespace, so nothing joined wrongly. Since #206 the page renders Markdown, where a single newline is not a break, so that reason no longer holds; one string per paragraph is still this file's convention. Blank lines between paragraphs are still meaningful and are still how paragraph breaks are expressed - keep them by keeping the array elements separate. Do not re-wrap these strings by hand.",
@@ -49,6 +49,98 @@
         "https://raw.githubusercontent.com/tarka1939/Equalizer/main/thesis/figures/out/gui_eq.png",
         "https://raw.githubusercontent.com/tarka1939/Equalizer/main/thesis/figures/out/gui_measure.png"
       ]
+    },
+    {
+      "_draft": "New 2026-12-22, from the repository's README.md. The owner made the repository public the same day.",
+      "_dates": "INFERRED from the commit history (first commit 2026-11-08), not confirmed by the owner.",
+      "title": "Kartografia: Bike and Foot Routing",
+      "startedOn": "2026-11-01",
+      "completedOn": null,
+      "description": [
+        "A route planner for cyclists and pedestrians in Gdansk, built on real OpenStreetMap data. Click two points on the map and it finds the way, then shows how much of the network it had to search.",
+        "Finding a route means searching a graph of more than 160,000 junctions while someone waits. I wrote Dijkstra, A* and bidirectional A* from scratch to see what makes that fast, and you can switch between them on the map.",
+        "The backend is Java 21 and Spring Boot. It imports the map into a Neo4j graph database, loads the network into memory and serves routes as GeoJSON through a documented REST API. The frontend is Angular, in Polish and English.",
+        "A repeatable benchmark runs the same queries through two established engines, Neo4j Graph Data Science and GraphHopper. On bike routes of 8 to 15 km, my A* had a median search time of 15.9 ms, against 28.5 ms for my Dijkstra and 39.7 ms for the one in Neo4j. GraphHopper took 90 ms in its flexible mode and 2.9 ms with a precomputed index, which shows what preparing the graph in advance is worth."
+      ],
+      "tags": [
+        "java",
+        "spring-boot",
+        "angular",
+        "neo4j",
+        "algorithms",
+        "maps",
+        "full-stack"
+      ],
+      "links": [
+        {
+          "label": "GitHub repository",
+          "url": "https://github.com/tarka1939/Kartografia"
+        }
+      ],
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/Kartografia/main/docs/img/app-en.jpg"
+      ]
+    },
+    {
+      "_draft": "New 2026-12-22, from the repository's README.md. The owner made the repository public the same day.",
+      "_dates": "INFERRED from the commit history (first commit 2026-11-08), not confirmed by the owner.",
+      "title": "gnss-spp: Satellite Positioning in C++",
+      "startedOn": "2026-11-01",
+      "completedOn": null,
+      "description": [
+        "A C++20 program that works out where a GPS receiver is from its raw measurements, checked against reference coordinates and against RTKLIB, an established open-source tool.",
+        "A receiver does not measure its position. It measures how long signals took to arrive, with errors from the satellite clocks, the Earth's rotation and the atmosphere mixed in. The program models those errors, removes them and solves for the position. Each correction can be switched off to see how many metres it is worth: leaving out the Earth's rotation alone moves the result by about 21 metres.",
+        "Over a full day of recordings from one reference station, 2,880 positions, the horizontal error was 0.92 m RMS, against 0.95 m for RTKLIB on the same data. Adding the Galileo satellites brought it to 0.85 m.",
+        "Around the solver there is a satellite orbit calculation using SIMD instructions, 3.6 times faster than the plain version with AVX2, an MPI program that processes many station-days in parallel, and a 3D viewer of the satellites in the browser.",
+        "An Android app in Kotlin records raw measurements and computes a live position with a port of the same algorithms. Its core is tested on a computer against the C++ results, but the app has not been tried on a phone yet."
+      ],
+      "tags": [
+        "c++",
+        "kotlin",
+        "python",
+        "gnss",
+        "numerical-methods",
+        "simd",
+        "mpi"
+      ],
+      "links": [
+        {
+          "label": "GitHub repository",
+          "url": "https://github.com/tarka1939/gnss-spp"
+        }
+      ],
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/gnss-spp/main/docs/figures/horizontal_scatter.png"
+      ]
+    },
+    {
+      "_draft": "New 2026-12-22, from the repository's README.md. The repository is private: the owner asked on 2026-12-22 for a description here, with links only to what is public.",
+      "_dates": "INFERRED from the commit history (first commit 2026-10-12), not confirmed by the owner.",
+      "title": "GachaPlanner",
+      "startedOn": "2026-10-01",
+      "completedOn": null,
+      "description": [
+        "A live website that puts the timed events of several online games, Genshin Impact and Honkai: Star Rail among them, on one timeline, in your own time zone.",
+        "Each game announces its banners, events and resets in its own place and format, often in server time, so it is easy to miss something that ends tonight. GachaPlanner reads the official announcements every few hours, converts the times and shows them as a timeline or a list. There are also calendar feeds that Google Calendar, Apple Calendar and Outlook can subscribe to.",
+        "It is written in JavaScript on Node.js with no third-party packages. If a source fails, the last good data stays up with a warning, and a daily check against the real sites catches a changed announcement format.",
+        "Every change is tested on three Node.js versions, and the pipeline also installs the real service on a test machine, deploys to it and rolls it back.",
+        "The source code is private; the site is open to everyone."
+      ],
+      "tags": [
+        "javascript",
+        "node.js",
+        "web",
+        "ci-cd",
+        "web-scraping"
+      ],
+      "links": [
+        {
+          "label": "Open GachaPlanner",
+          "url": "https://gachaplanner.online"
+        }
+      ],
+      "images": [],
+      "_images": "The site's own og-image.png does not display here: gachaplanner.online sends Cross-Origin-Resource-Policy: same-origin."
     },
     {
       "_draft": "New 2026-12-22, from the branches of the fork and the feature notes kept with it.",
@@ -110,6 +202,57 @@
         {
           "label": "Download (test build)",
           "url": "https://github.com/tarka1939/Cultures-Unified/releases/latest"
+        }
+      ],
+      "images": []
+    },
+    {
+      "_draft": "New 2026-12-22, from the repository's README.md. The repository is private: the owner asked on 2026-12-22 for a description here, with links only to what is public.",
+      "_dates": "INFERRED from the commit history (first commit 2026-09-27), not confirmed by the owner.",
+      "title": "Claude Developer Guide",
+      "startedOn": "2026-09-01",
+      "completedOn": null,
+      "description": [
+        "A guide for solo developers to working with Claude, the AI assistant, across its chat, command line, desktop and cloud versions.",
+        "These tools offer many overlapping ways to do the same thing, and the official documentation describes each on its own page. The guide helps you choose between them, with working examples for Windows, and ends with a project setup you can copy.",
+        "It is built to stay accurate. An automated job compares it with the official documentation every day and flags the chapters that need work, checks run on the text, and a Python script turns the chapters into a single web page and a PDF.",
+        "The repository is private, so there is no public copy to link to."
+      ],
+      "tags": [
+        "python",
+        "documentation",
+        "automation",
+        "github-actions",
+        "ai-tools"
+      ],
+      "links": [],
+      "images": []
+    },
+    {
+      "_draft": "New 2026-12-22, from the README.md of both mods. The repository is private: the owner asked on 2026-12-22 for a description here, with links only to what is public.",
+      "_dates": "INFERRED from the commit history (both began 2026-08-01, last change to a mod 2026-08-16), not confirmed by the owner.",
+      "title": "Palworld Schematic Mods",
+      "startedOn": "2026-08-01",
+      "completedOn": "2026-08-01",
+      "description": [
+        "Two small mods for the game Palworld, both published on the Steam Workshop, that make duplicate schematics useful.",
+        "Cheaper Schematic Combine lowers the cost of upgrading a schematic from five copies to two, so a Legendary one takes 8 Uncommon copies instead of 125. It finds the combining recipes by a pattern in their item names instead of listing every item.",
+        "Schematic Tech Tree Upgrade adds 130 recipes that turn high-tier schematics for old gear into lower-tier ones for the next item in the line.",
+        "Both are data mods for the PalSchema loader. The source code is private."
+      ],
+      "tags": [
+        "modding",
+        "game-development",
+        "json"
+      ],
+      "links": [
+        {
+          "label": "Cheaper Schematic Combine on Steam",
+          "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3775376652"
+        },
+        {
+          "label": "Schematic Tech Tree Upgrade on Steam",
+          "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3775376496"
         }
       ],
       "images": []
