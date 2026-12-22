@@ -126,6 +126,26 @@ function publishButton(
   return button;
 }
 
+function featuredBox(
+  fixture: ComponentFixture<AdminProjectsListComponent>,
+  title: string,
+): HTMLInputElement {
+  const box = rowFor(fixture, title).querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (!box) {
+    throw new Error(`no Featured box in the row for "${title}"`);
+  }
+  return box;
+}
+
+/** Click a row's Featured box the way the admin does, then let the reaction settle. */
+async function clickFeatured(
+  fixture: ComponentFixture<AdminProjectsListComponent>,
+  title: string,
+): Promise<void> {
+  featuredBox(fixture, title).click();
+  await fixture.whenStable();
+}
+
 /** Click a row's publish control the way the admin does, then let the reaction settle. */
 async function clickPublish(
   fixture: ComponentFixture<AdminProjectsListComponent>,
@@ -410,6 +430,139 @@ describe('AdminProjectsListComponent', () => {
     expect(link?.textContent).toContain('Equalizer');
   });
 
+  describe('the Featured tick (#88)', () => {
+    it('shows which projects are featured, named and explained', async () => {
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      expect(featuredBox(fixture, 'Equalizer').checked).toBe(false);
+      expect(featuredBox(fixture, 'Reverb').checked).toBe(true);
+
+      const box = featuredBox(fixture, 'Reverb');
+      expect(box.getAttribute('aria-label')).toBe('Featured: Reverb');
+      const hint = (fixture.nativeElement as HTMLElement).querySelector(
+        '#' + box.getAttribute('aria-describedby'),
+      );
+      expect(hint?.textContent).toContain('top of the public project list');
+    });
+
+    it('features a project by sending every curated field back, and says nothing about published', async () => {
+      updateProject.mockReturnValue(of({ ...DRAFT, featured: true }));
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      await clickFeatured(fixture, 'Equalizer');
+
+      expect(updateProject.mock.calls[0][0].id).toBe('p-draft');
+      // The whole body, because PUT is a full replacement.
+      expect(sentBody()).toEqual({
+        title: DRAFT.title,
+        description: DRAFT.description,
+        tags: ['dsp'],
+        links: DRAFT.links,
+        images: DRAFT.images,
+        startedOn: '2024-03-01',
+        completedOn: null,
+        featured: true,
+      });
+      // On the keys, since toEqual treats an explicit undefined as absent.
+      expect(Object.keys(sentBody())).not.toContain('published');
+      expect(Object.keys(sentBody())).not.toContain('repoFullName');
+      expect(featuredBox(fixture, 'Equalizer').checked).toBe(true);
+      expect(statusOf(fixture, 'Equalizer')).toBe('Draft');
+    });
+
+    it('un-features a project when the box is unticked', async () => {
+      updateProject.mockReturnValue(of({ ...LIVE, featured: false }));
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      await clickFeatured(fixture, 'Reverb');
+
+      expect(sentBody().featured).toBe(false);
+      expect(featuredBox(fixture, 'Reverb').checked).toBe(false);
+    });
+
+    it('puts the tick back and says why when the server refuses it', async () => {
+      // The browser has flipped the box by then, and a row that did not change repaints nothing.
+      updateProject.mockReturnValue(
+        throwError(() => validationProblem('tags', 'At least one tag is required to publish')),
+      );
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      await clickFeatured(fixture, 'Equalizer');
+
+      expect(featuredBox(fixture, 'Equalizer').checked).toBe(false);
+      expect(bannerText(fixture)).toContain(
+        'Could not feature "Equalizer". The server rejected it -- ' +
+          'Tags: At least one tag is required to publish.',
+      );
+    });
+
+    it('puts the tick back after a failure that errorInterceptor reports', async () => {
+      updateProject.mockReturnValue(
+        throwError(() => ({ status: 500, title: 'Error', fieldErrors: [], rateLimited: false })),
+      );
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      await clickFeatured(fixture, 'Reverb');
+
+      expect(featuredBox(fixture, 'Reverb').checked).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.publish-error')).toBeNull();
+    });
+
+    it('lets several rows be ticked in a row, each waiting for its own answer', async () => {
+      const first = new Subject<Project>();
+      const second = new Subject<Project>();
+      updateProject.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      await clickFeatured(fixture, 'Equalizer');
+      await clickFeatured(fixture, 'Reverb');
+      expect(updateProject).toHaveBeenCalledTimes(2);
+
+      first.next({ ...DRAFT, featured: true });
+      first.complete();
+      await fixture.whenStable();
+
+      expect(featuredBox(fixture, 'Equalizer').getAttribute('aria-disabled')).toBeNull();
+      expect(featuredBox(fixture, 'Reverb').getAttribute('aria-disabled')).toBe('true');
+      expect(featuredBox(fixture, 'Reverb').checked).toBe(false);
+    });
+
+    it('takes one change to a project at a time, and keeps focus on the box', async () => {
+      // Both changes send the whole project, so two at once would race.
+      const pending = new Subject<Project>();
+      updateProject.mockReturnValue(pending);
+      const fixture = await renderComponent(AdminProjectsListComponent);
+      const box = featuredBox(fixture, 'Equalizer');
+
+      box.focus();
+      await clickFeatured(fixture, 'Equalizer');
+      await clickFeatured(fixture, 'Equalizer');
+
+      expect(updateProject).toHaveBeenCalledTimes(1);
+      expect(box.checked).toBe(true);
+      expect(document.activeElement).toBe(box);
+      expect(publishButton(fixture, 'Equalizer').disabled).toBe(true);
+      fixture.componentInstance['setPublished'](DRAFT, true);
+      expect(updateProject).toHaveBeenCalledTimes(1);
+
+      pending.next({ ...DRAFT, featured: true });
+      pending.complete();
+      await fixture.whenStable();
+      expect(publishButton(fixture, 'Equalizer').disabled).toBe(false);
+    });
+
+    it('refuses a tick while the same project is being published', async () => {
+      updateProject.mockReturnValue(new Subject<Project>());
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      await clickPublish(fixture, 'Equalizer');
+      await clickFeatured(fixture, 'Equalizer');
+
+      expect(updateProject).toHaveBeenCalledTimes(1);
+      expect(featuredBox(fixture, 'Equalizer').checked).toBe(false);
+    });
+  });
+
   describe('a draft with no tags (#148)', () => {
     beforeEach(() => {
       listAllProjects.mockReturnValue(pageOf([TAGLESS_DRAFT, DRAFT, LIVE_TAGLESS]));
@@ -581,8 +734,8 @@ describe('AdminProjectsListComponent', () => {
       expect(rolesOf('thead, tbody')).toEqual(['rowgroup', 'rowgroup']);
       // The header row, then one per project.
       expect(rolesOf('tr')).toEqual(['row', 'row', 'row', 'row']);
-      expect(rolesOf('th')).toEqual(Array(4).fill('columnheader'));
-      expect(rolesOf('td')).toEqual(Array(12).fill('cell'));
+      expect(rolesOf('th')).toEqual(Array(5).fill('columnheader'));
+      expect(rolesOf('td')).toEqual(Array(15).fill('cell'));
     });
 
     it('gives every value a column header, and never hides the header row', async () => {
@@ -592,7 +745,7 @@ describe('AdminProjectsListComponent', () => {
       // accessibility tree in both layouts, and every value's column name with it.
       const fixture = await renderComponent(AdminProjectsListComponent);
 
-      expect(headerNames(fixture)).toEqual(['Title', 'Status', 'Tags', 'Actions']);
+      expect(headerNames(fixture)).toEqual(['Title', 'Status', 'Tags', 'Featured', 'Actions']);
       for (const row of bodyRows(fixture)) {
         expect(row.cells).toHaveLength(headerNames(fixture).length);
       }
@@ -614,9 +767,9 @@ describe('AdminProjectsListComponent', () => {
           return label ? [{ column, label }] : [];
         });
 
-        // Status and Tags, in their own columns: the title opens its block, and each action
-        // names itself.
-        expect(labels.map(({ column }) => names[column])).toEqual(['Status', 'Tags']);
+        // Status, Tags and Featured, in their own columns: the title opens its block, and each
+        // action names itself.
+        expect(labels.map(({ column }) => names[column])).toEqual(['Status', 'Tags', 'Featured']);
         for (const { column, label } of labels) {
           // The word the stacked layout draws, which comes from the header's own constant.
           expect(label.getAttribute('data-label')).toBe(names[column]);
