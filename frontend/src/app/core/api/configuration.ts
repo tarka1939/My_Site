@@ -100,6 +100,17 @@ constructor({ accessToken, apiKeys, basePath, credentials, encodeParam, encoder,
                     : this.accessToken;
             };
         }
+
+        // init default proposalKey credential
+        if (!this.credentials['proposalKey']) {
+            this.credentials['proposalKey'] = () => {
+                if (this.apiKeys === null || this.apiKeys === undefined) {
+                    return undefined;
+                } else {
+                    return this.apiKeys['proposalKey'] || this.apiKeys['X-Proposal-Key'];
+                }
+            };
+        }
     }
 
     /**

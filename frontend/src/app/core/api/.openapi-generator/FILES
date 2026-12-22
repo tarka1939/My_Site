@@ -14,6 +14,8 @@ api/contact.service.ts
 api/contact.serviceInterface.ts
 api/projects.service.ts
 api/projects.serviceInterface.ts
+api/proposals.service.ts
+api/proposals.serviceInterface.ts
 api/tags.service.ts
 api/tags.serviceInterface.ts
 api/webhooks.service.ts
@@ -49,6 +51,16 @@ model/problemDetail.ts
 model/project.ts
 model/projectPageResponse.ts
 model/projectWriteRequest.ts
+model/proposal.ts
+model/proposalApproval.ts
+model/proposalContent.ts
+model/proposalDetail.ts
+model/proposalPageResponse.ts
+model/proposalReceipt.ts
+model/proposalStatus.ts
+model/proposalSubmission.ts
+model/proposalTarget.ts
+model/proposedProject.ts
 model/tag.ts
 model/validationProblemDetail.ts
 model/validationProblemDetailAllOfErrors.ts

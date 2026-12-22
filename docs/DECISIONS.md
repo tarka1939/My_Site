@@ -953,6 +953,38 @@ The endpoints are `POST /api/v1/analytics/page-views`, `POST /api/v1/analytics/l
 - The CSP does not change: `connect-src` already names the API, and no new script is loaded.
 - The draft `AnalyticsEvent` in `docs/DATA_MODEL.md` becomes the real table. Its note that the contact form's `requester_ip_hash` has "the same privacy stance" stops being true: that hash is unsalted and kept, so it can be reversed. That is a separate issue, not changed here. (Since fixed: #309 blanked the stored hashes, and #318 dropped the column.)
 
+### 2026-12-22 - Phase 7e review inbox: content changes arrive as proposals, and only the owner's approval writes them
+
+**Context:** The owner wants the site kept current as projects change, and wants publishing to be part of the site itself. Until now every change to a project or the About page was typed into the admin forms, or sent by a script holding an admin login. On 2026-12-22 the owner chose to build three pieces, one at a time: this inbox (#356), then an agent that writes proposals (7f), then a helper that answers visitors (7g). The 2026-08-18 ADR says nothing automatic writes a curated field. That rule has to survive an agent that writes text for a living.
+
+**Decision:**
+
+1. **A proposal is a stored suggestion, and it changes nothing.** It names one target, a project (existing or new) or the About page, and carries the new values, who sent it and why. The admin sees it beside the current content, edits it if needed, and approves or rejects it. Approval is what writes, through the same `ProjectService` and `AboutPageService` calls the admin forms use, so every rule those have applies. **The 2026-08-18 rule stands:** nothing automatic writes a curated field. The owner's approval does.
+2. **Submitting takes its own key, which can do only that.** `POST /api/v1/proposals` checks an `X-Proposal-Key` header against `PROPOSALS_SUBMISSION_KEY`. The key cannot read anything back, approve, or reach any other endpoint, so leaking it costs the owner a cluttered inbox and nothing on the site. The response is an id and a status. The key is not sent in `Authorization`, because the resource server would try to read it as a JWT and refuse it.
+3. **The key is checked in the filter chain, before the body is parsed,** by an `AuthorizationManager` on that one method and path. The comparison is constant-time. No key configured, or the feature off, means no key is valid.
+4. **A field left out is left alone.** The proposal's project fields are all optional, and null means unchanged. The merged result is validated as a `ProjectWriteRequest`, both when it is submitted and again when it is approved, because the project may have changed between. A proposal cannot say `published`: that is the admin's tick on the review page.
+5. **A proposal remembers what it was written against.** It stores a snapshot of the target's curated fields. If they differ from the live ones at approval, the answer is 409 and nothing is written, so an approval cannot silently undo an edit the owner made meanwhile. The comparison is by content, not by `updated_at`, which every GitHub push moves.
+6. **One pending proposal per source and target.** A newer one from the same source marks the older SUPERSEDED, so an agent that runs daily leaves one entry, not thirty. Different sources do not supersede each other.
+7. **Deciding locks the row.** Approve and reject take a pessimistic write lock, so a double click cannot apply a proposal twice. The second gets a 409.
+8. **Behind a flag, off by default:** `app.proposals.enabled` (`PROPOSALS_ENABLED`), on 7a's pattern. On with no key, or with one under 32 characters, the application does not start.
+9. **The admin form can now set a project's GitHub repository.** Only the API could before. Without it, a proposal or a webhook for a repository whose project already exists would make a second project beside it. The form sends the field only when it changed.
+
+**Alternatives considered:**
+- *Give the agent an admin login.* No new endpoint, but whatever holds the login can delete projects and read visitors' messages, and nothing stands between a bad generation and the public site.
+- *Write into the unpublished draft of a project.* That works once, for a new project. An edit to a live one has no draft to sit in, and overwriting a draft would break the 2026-08-18 rule for text the owner has started writing.
+- *Content in the repository, changed by pull request.* Review would be free, but the CMS and its admin pages would stop being the source of truth, and each text change would need a deploy.
+- *A scoped JWT instead of a separate key.* It would reuse the token machinery, but a long-lived JWT cannot be revoked short of changing the signing secret, and every admin endpoint would have to be trusted to check the scope.
+- *Store the changes as a JSON patch.* Smaller, but the review page and the validation both need whole field values.
+
+**Consequences:**
+- Proposals are kept after they are decided, as the record of what was suggested and what was done with it. Each is small. No retention job.
+- What was applied after the admin's edits is not stored separately. The proposal keeps what was proposed, and the project holds what was applied.
+- Deleting a project deletes its proposals.
+- Submitting is limited to 60 an hour across all callers, since they share one key.
+- **Two submissions at the same moment, from one source for one target, can both stay pending.** Superseding is an update followed by an insert, with no lock between. Accepted: the owner sees two entries, and approving one makes the other stale.
+- **An admin saving the edit form at the moment of an approval can still be overwritten.** The staleness check reads the content before the write, with no lock on the project row. It is the same last-write-wins two admin saves already have, and there is one admin.
+- Text in a proposal is untrusted until approved. The review page renders it through the same sanitising Markdown pipe as the public site.
+
 ### [YYYY-MM-DD] - [Decision title]
 
 **Context:**
