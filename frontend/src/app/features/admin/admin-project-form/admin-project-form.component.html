@@ -158,7 +158,8 @@
       />
       <p id="project-repo-hint" class="field-hint">
         Optional. Links this project to its repository, so a push or a proposal updates this project
-        instead of adding a new one. Visitors do not see it.
+        instead of adding a new one. The site does not show it, but the public API does once the
+        project is published, so leave out a repository whose name is private.
       </p>
       @if (repoFullNameError(); as message) {
         <p id="project-repo-error" class="field-error" role="alert">{{ message }}</p>
