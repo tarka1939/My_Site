@@ -1,0 +1,184 @@
+<a routerLink="/admin/proposals">&larr; Back to proposals</a>
+
+@if (loading()) {
+  <p role="status">Loading&hellip;</p>
+} @else if (loadError(); as message) {
+  <h1>Review proposal</h1>
+  <p class="notice" role="alert">{{ message }}</p>
+} @else if (detail(); as detail) {
+  <h1>{{ isNew() ? 'New project: ' : 'Change to: ' }}{{ detail.proposal.targetTitle }}</h1>
+  <p class="reason">{{ detail.proposal.reason }}</p>
+  <p class="meta">
+    From {{ detail.proposal.source }},
+    <time [attr.datetime]="detail.proposal.createdAt">{{ detail.proposal.createdAt | date: 'medium' }}</time>
+  </p>
+
+  @if (!pending()) {
+    <p class="notice">
+      {{ statusLabels[detail.proposal.status] }},
+      <time [attr.datetime]="detail.proposal.decidedAt">{{ detail.proposal.decidedAt | date: 'medium' }}</time
+      >. This is what was proposed.
+    </p>
+  } @else if (detail.stale) {
+    <p class="notice" role="alert">
+      The site's text has changed since this was proposed, so it can no longer be approved. Approving it
+      could undo that change. Copy what you need, then reject it.
+    </p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="approve()" novalidate>
+    @if (editable().has('title')) {
+      <div class="field">
+        <label for="proposal-title">{{ labels.title }}</label>
+        <input
+          id="proposal-title"
+          type="text"
+          formControlName="title"
+          [readonly]="!pending() || deciding()"
+          [attr.aria-describedby]="errorFor('title') ? 'proposal-title-error' : null"
+          [attr.aria-invalid]="errorFor('title') ? 'true' : null"
+        />
+        @if (errorFor('title'); as message) {
+          <p id="proposal-title-error" class="field-error" role="alert">{{ message }}</p>
+        }
+        @if (pending() && !isNew()) {
+          <p class="now">Now: {{ detail.current?.project?.title }}</p>
+        }
+      </div>
+    }
+
+    @if (editable().has('description')) {
+      <div class="field">
+        <label for="proposal-description">{{ labels.description }}</label>
+        <textarea
+          id="proposal-description"
+          rows="12"
+          formControlName="description"
+          [readonly]="!pending() || deciding()"
+          [attr.aria-describedby]="errorFor('description') ? 'proposal-description-error' : null"
+          [attr.aria-invalid]="errorFor('description') ? 'true' : null"
+        ></textarea>
+        @if (errorFor('description'); as message) {
+          <p id="proposal-description-error" class="field-error" role="alert">{{ message }}</p>
+        }
+        <section class="markdown-preview" aria-labelledby="proposal-description-preview">
+          <p id="proposal-description-preview" class="markdown-preview__label">Preview</p>
+          <div class="markdown-body" [innerHTML]="descriptionPreview()"></div>
+        </section>
+        @if (pending() && !isNew()) {
+          <details>
+            <summary>Show the description on the site now</summary>
+            <div class="markdown-body" [innerHTML]="currentDescription()"></div>
+          </details>
+        }
+      </div>
+    }
+
+    @if (editable().has('tags')) {
+      <div class="field">
+        <label for="proposal-tags">{{ labels.tags }} (comma-separated)</label>
+        <input
+          id="proposal-tags"
+          type="text"
+          formControlName="tags"
+          [readonly]="!pending() || deciding()"
+          [attr.aria-describedby]="errorFor('tags') ? 'proposal-tags-error' : null"
+          [attr.aria-invalid]="errorFor('tags') ? 'true' : null"
+        />
+        @if (errorFor('tags'); as message) {
+          <p id="proposal-tags-error" class="field-error" role="alert">{{ message }}</p>
+        }
+        @if (pending() && !isNew()) {
+          <p class="now">Now: {{ currentTags() || 'none' }}</p>
+        }
+      </div>
+    }
+
+    @if (editable().has('body')) {
+      <div class="field">
+        <label for="proposal-body">About page</label>
+        <textarea
+          id="proposal-body"
+          rows="16"
+          formControlName="body"
+          [readonly]="!pending() || deciding()"
+          [attr.aria-describedby]="errorFor('body') ? 'proposal-body-error' : null"
+          [attr.aria-invalid]="errorFor('body') ? 'true' : null"
+        ></textarea>
+        @if (errorFor('body'); as message) {
+          <p id="proposal-body-error" class="field-error" role="alert">{{ message }}</p>
+        }
+        <section class="markdown-preview" aria-labelledby="proposal-body-preview">
+          <p id="proposal-body-preview" class="markdown-preview__label">Preview</p>
+          @if (bodyPreview()) {
+            <div class="markdown-body" [innerHTML]="bodyPreview()"></div>
+          } @else {
+            <p class="markdown-preview__empty">Empty. Approving this clears the page.</p>
+          }
+        </section>
+        @if (pending()) {
+          <details>
+            <summary>Show the page as it is now</summary>
+            <div class="markdown-body" [innerHTML]="currentBody()"></div>
+          </details>
+        }
+      </div>
+    }
+
+    @if (readOnlyChanges().length > 0) {
+      <section aria-labelledby="proposal-other">
+        <h2 id="proposal-other">Other changes</h2>
+        <dl>
+          @for (change of readOnlyChanges(); track change.label) {
+            <dt>{{ change.label }}</dt>
+            @for (line of change.proposed; track $index) {
+              <dd>{{ line }}</dd>
+            } @empty {
+              <dd>none</dd>
+            }
+            @if (pending() && !isNew()) {
+              <dd class="now">Now: {{ change.now.join(', ') || 'none' }}</dd>
+            }
+          }
+        </dl>
+        @if (pending()) {
+          <p class="now">To change these, approve and then edit the project.</p>
+        }
+      </section>
+    }
+
+    @if (otherErrors().length > 0) {
+      <div class="notice" role="alert">
+        <p>The server refused this change:</p>
+        <ul>
+          @for (error of otherErrors(); track $index) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (pending()) {
+      @if (detail.proposal.target === 'PROJECT' && !detail.published && !detail.stale) {
+        <div class="field">
+          <div class="checkbox-row">
+            <input
+              id="proposal-publish"
+              type="checkbox"
+              formControlName="publish"
+              aria-describedby="proposal-publish-hint"
+            />
+            <label for="proposal-publish">Publish on the site</label>
+          </div>
+          <p id="proposal-publish-hint" class="now">Unticked, the project is saved as a draft only you can see.</p>
+        </div>
+      }
+      <div class="actions">
+        @if (!detail.stale) {
+          <button type="submit" [disabled]="deciding()">Approve</button>
+        }
+        <button type="button" class="reject" (click)="reject()" [disabled]="deciding()">Reject</button>
+      </div>
+    }
+  </form>
+}

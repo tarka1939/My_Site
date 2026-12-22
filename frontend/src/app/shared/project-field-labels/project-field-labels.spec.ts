@@ -17,6 +17,7 @@ describe('projectFieldName', () => {
     ['completedOn', 'Completion date'],
     ['links', 'Links'],
     ['images', 'Image URLs'],
+    ['repoFullName', 'GitHub repository'],
   ])('names %s by its label on the form', (key, name) => {
     expect(projectFieldName(key)).toBe(name);
   });
@@ -41,8 +42,6 @@ describe('projectFieldName', () => {
   });
 
   it.each([
-    // Not on the form, and never sent by the list -- see PROJECT_FIELD_LABELS.
-    'repoFullName',
     // Not a field at all.
     'slug',
     '',

@@ -68,6 +68,22 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Krzysztof Tarka - Admin - About page',
       },
       {
+        path: 'proposals',
+        loadComponent: () =>
+          import('../admin/admin-proposals-list/admin-proposals-list.component').then(
+            (m) => m.AdminProposalsListComponent,
+          ),
+        title: 'Krzysztof Tarka - Admin - Proposals',
+      },
+      {
+        path: 'proposals/:id',
+        loadComponent: () =>
+          import('../admin/admin-proposal-review/admin-proposal-review.component').then(
+            (m) => m.AdminProposalReviewComponent,
+          ),
+        title: 'Krzysztof Tarka - Admin - Review proposal',
+      },
+      {
         path: 'messages',
         loadComponent: () =>
           import('../admin/admin-messages-list/admin-messages-list.component').then(

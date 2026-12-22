@@ -140,6 +140,31 @@
       </p>
     </div>
 
+    <!-- The repository (#356). What a GitHub push and a proposal find this project by, so it stops
+         either from making a second one beside it. -->
+    <div class="field">
+      <label for="project-repo">{{ labels.repoFullName }}</label>
+      <input
+        id="project-repo"
+        type="text"
+        formControlName="repoFullName"
+        placeholder="owner/name"
+        autocapitalize="none"
+        spellcheck="false"
+        [attr.aria-describedby]="
+          repoFullNameError() ? 'project-repo-hint project-repo-error' : 'project-repo-hint'
+        "
+        [attr.aria-invalid]="repoFullNameError() ? 'true' : null"
+      />
+      <p id="project-repo-hint" class="field-hint">
+        Optional. Links this project to its repository, so a push or a proposal updates this project
+        instead of adding a new one. Visitors do not see it.
+      </p>
+      @if (repoFullNameError(); as message) {
+        <p id="project-repo-error" class="field-error" role="alert">{{ message }}</p>
+      }
+    </div>
+
     <fieldset class="period">
       <legend>Project period</legend>
 

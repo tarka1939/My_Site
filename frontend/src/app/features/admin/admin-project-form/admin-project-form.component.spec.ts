@@ -560,7 +560,7 @@ describe('AdminProjectFormComponent', () => {
       expect(sentBody().published).toBe(false);
     });
 
-    it('never sends repoFullName, so an auto-created draft keeps the link that made it', async () => {
+    it('leaves repoFullName out when it was not changed, so an auto-created draft keeps the link that made it', async () => {
       getAnyProject.mockReturnValue(of(DRAFT));
       editExistingProject();
       const fixture = await renderComponent(AdminProjectFormComponent);
@@ -730,6 +730,81 @@ describe('AdminProjectFormComponent', () => {
       expect(describedBy).toBeTruthy();
       const hint = host.querySelector('#' + describedBy)?.textContent ?? '';
       expect(hint).toContain('top of the public project list');
+    });
+  });
+
+  describe('the GitHub repository (#356)', () => {
+    const LINKED = { ...EXISTING_PROJECT, repoFullName: 'tarka1939/Equalizer' };
+
+    function sentBody() {
+      const call = updateProject.mock.calls[0] ?? createProject.mock.calls[0];
+      expect(call).toBeDefined();
+      return call[0].projectWriteRequest;
+    }
+
+    const repoBox = (host: HTMLElement) => host.querySelector<HTMLInputElement>('#project-repo')!;
+
+    it('shows the linked repository, and sends another one when the admin types it', async () => {
+      getAnyProject.mockReturnValue(of(LINKED));
+      editExistingProject();
+      const fixture = await renderComponent(AdminProjectFormComponent);
+      expect(repoBox(fixture.nativeElement).value).toBe('tarka1939/Equalizer');
+
+      await type(fixture, '#project-repo', '  tarka1939/Equalizer-2 ');
+      await save(fixture);
+
+      expect(sentBody().repoFullName).toBe('tarka1939/Equalizer-2');
+    });
+
+    it('links a project that has none, and sends nothing for a box left empty', async () => {
+      editExistingProject();
+      const fixture = await renderComponent(AdminProjectFormComponent);
+      await save(fixture);
+      expect(Object.keys(sentBody())).not.toContain('repoFullName');
+
+      updateProject.mockClear();
+      await type(fixture, '#project-repo', 'tarka1939/Equalizer');
+      await save(fixture);
+      expect(sentBody().repoFullName).toBe('tarka1939/Equalizer');
+    });
+
+    it.each(['https://github.com/tarka1939/Equalizer', 'Equalizer', 'a/b/c'])(
+      'refuses %j before a round trip',
+      async (value) => {
+        editExistingProject();
+        const fixture = await renderComponent(AdminProjectFormComponent);
+        await type(fixture, '#project-repo', value);
+        await save(fixture);
+
+        expect(updateProject).not.toHaveBeenCalled();
+        expect(errorTextFor(fixture.nativeElement, 'project-repo')).toContain('owner/name');
+      },
+    );
+
+    it('says a link cannot be removed, rather than saving as if it had been', async () => {
+      getAnyProject.mockReturnValue(of(LINKED));
+      editExistingProject();
+      const fixture = await renderComponent(AdminProjectFormComponent);
+      await type(fixture, '#project-repo', '');
+      await save(fixture);
+
+      expect(updateProject).not.toHaveBeenCalled();
+      expect(errorTextFor(fixture.nativeElement, 'project-repo')).toContain('not removed');
+    });
+
+    it('puts the API\'s "already tracked" refusal on the box', async () => {
+      updateProject.mockReturnValue(
+        throwError(() => ({
+          ...problemWith([{ field: 'repoFullName', message: 'Another project already tracks it' }]),
+          status: 409,
+        })),
+      );
+      editExistingProject();
+      const fixture = await renderComponent(AdminProjectFormComponent);
+      await type(fixture, '#project-repo', 'tarka1939/Taken');
+      await save(fixture);
+
+      expect(errorTextFor(fixture.nativeElement, 'project-repo')).toContain('already tracks');
     });
   });
 
