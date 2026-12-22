@@ -39,6 +39,9 @@ So:
 - **System Equalizer's `startedOn` was a floor until 2026-08-17.** The draft inferred `2026-01-01`
   as the earliest month the work provably existed by. At sign-off the owner corrected it to November
   2025, and the record's `_dates` note says so.
+- **`images/` holds captures for projects with no picture of their own at a public address.** The entries
+  link them at a fixed commit, so a link works before the branch merges and does not change when a
+  file does. After replacing a picture, commit it first, then put that commit in the link.
 
 Unanswered questions about the copy - which images to use, whether the repos should be renamed,
 whether the coursework entries should be split - live in the draft's "Needs your input" sections,

@@ -139,8 +139,10 @@
           "url": "https://gachaplanner.online"
         }
       ],
-      "images": [],
-      "_images": "The site's own og-image.png does not display here: gachaplanner.online sends Cross-Origin-Resource-Policy: same-origin."
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/My_Site/f4cd47a879e160705b33540ddcc220b9ad7fa7e1/content-seed/images/gachaplanner.jpg"
+      ],
+      "_images": "The live site, captured 2026-12-22. Its own og-image.png does not display here: gachaplanner.online sends Cross-Origin-Resource-Policy: same-origin."
     },
     {
       "_draft": "New 2026-12-22, from the branches of the fork and the feature notes kept with it.",
@@ -204,7 +206,10 @@
           "url": "https://github.com/tarka1939/Cultures-Unified/releases/latest"
         }
       ],
-      "images": []
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/My_Site/f4cd47a879e160705b33540ddcc220b9ad7fa7e1/content-seed/images/cultures-unified.jpg"
+      ],
+      "_images": "Cropped from an in-game screenshot of 2026-11-13 in the project's own build folder."
     },
     {
       "_draft": "New 2026-12-22, from the repository's README.md. The repository is private: the owner asked on 2026-12-22 for a description here, with links only to what is public.",
@@ -226,7 +231,10 @@
         "ai-tools"
       ],
       "links": [],
-      "images": []
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/My_Site/f4cd47a879e160705b33540ddcc220b9ad7fa7e1/content-seed/images/claude-developer-guide.jpg"
+      ],
+      "_images": "One general table from the built guide, captured 2026-12-22. The repository is private; the table names nothing personal."
     },
     {
       "_draft": "New 2026-12-22, from the README.md of both mods. The repository is private: the owner asked on 2026-12-22 for a description here, with links only to what is public.",
@@ -255,12 +263,15 @@
           "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3775376496"
         }
       ],
-      "images": []
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/My_Site/f4cd47a879e160705b33540ddcc220b9ad7fa7e1/content-seed/images/palworld-mods.jpg"
+      ],
+      "_images": "The two mods' own Steam Workshop thumbnails side by side, not an in-game capture."
     },
     {
       "_draft": "CONTENT_DRAFT.md sec 1.2 (copy), sec 5.2 (dates)",
       "_dates": "Both CONFIRMED by the owner (draft sec 5.2). startedOn 2026-07 matches a ~29-hour build window in the commit history; completedOn null = ongoing, from the owner's words \"WIP but functional\".",
-      "_images": "Deliberately empty, not an oversight. The repo's three PNGs under assets/samples/ are bundled *input* images, so using one as the thumbnail would imply it is a simulation result (draft sec 1.2). This is the entry that most wants a real before/after screenshot.",
+      "_images": "The app with its bundled sample picture and the Dog preset, captured 2026-12-22.",
       "title": "Animal Vision Simulator",
       "startedOn": "2026-07-01",
       "completedOn": null,
@@ -289,7 +300,9 @@
           "url": "https://github.com/tarka1939/Colour-space-correction-for-images/blob/main/ARCHITECTURE.md"
         }
       ],
-      "images": []
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/My_Site/f4cd47a879e160705b33540ddcc220b9ad7fa7e1/content-seed/images/animal-vision-simulator.jpg"
+      ]
     },
     {
       "_draft": "CONTENT_DRAFT.md sec 1.3 (copy), sec 5.3 (dates)",
@@ -332,7 +345,7 @@
       "description": [
         "Eight projects from two university courses, with the algorithms and data structures written by hand rather than taken from a library. They are published as evidence of fundamentals, not as production software.",
         "**Algorithms and Data Structures (C++):** a calculator that converts infix expressions to postfix and evaluates them, a Hex board engine that checks positions and looks for forced wins, a set of graph algorithms alongside an AVL tree, a parser for a CSS-like language, and a route planner that runs Dijkstra's algorithm on an ASCII map.",
-        "**Numerical Methods (Python):** a trading simulation driven by the MACD indicator, a comparison of Jacobi, Gauss-Seidel and LU solvers on systems of up to roughly 4,000 unknowns, and elevation profiles rebuilt from sparse samples with Lagrange polynomials and cubic splines."
+        "**Numerical Methods (Python):** a trading simulation driven by the MACD indicator, a comparison of Jacobi, Gauss-Seidel and LU solvers on systems of up to roughly 9,000 unknowns, and elevation profiles rebuilt from sparse samples with Lagrange polynomials and cubic splines."
       ],
       "tags": [
         "c++",
@@ -353,7 +366,10 @@
           "url": "https://github.com/tarka1939/Repozytorium_Projektow_MN"
         }
       ],
-      "images": []
+      "images": [
+        "https://raw.githubusercontent.com/tarka1939/Repozytorium_Projektow_MN/HEAD/MN_Proj_2/MN_Proj_2/Figure_1.png"
+      ],
+      "_images": "The solver comparison's own chart, from the public repository. It runs to 9,000 unknowns, so the text says 9,000 where it said 4,000."
     }
   ]
 }
