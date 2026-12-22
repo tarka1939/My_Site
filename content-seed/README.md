@@ -1,6 +1,6 @@
 # content-seed
 
-Applies the portfolio's twelve project entries to a running backend through the real HTTP API.
+Applies the portfolio's eleven project entries to a running backend through the real HTTP API.
 
 `projects.json` is the content. `seed.mjs` is the mechanism. They are separate on purpose: the
 copy is meant to be edited, and editing it should never require reading the script.
@@ -11,26 +11,30 @@ is changed in the admin, copy the change back here.
 
 ---
 
-## Eight entries in `projects.json` are not signed off yet
+## The copy in `projects.json` is signed off
 
-The December 2026 refresh rewrote System Equalizer and added seven entries, each marked "New
-2026-12-22" in its `_draft` note. Those eight wait for the owner's approval, as does the "Selected
-projects" part of `about.md`. Some describe a private repository: the owner asked for that on
-2026-12-22, with links only to what is public.
+The owner approved the December 2026 refresh on 2026-12-22: System Equalizer rewritten, seven new
+entries, and the "Selected projects" part of `about.md`. The same day they asked for the two
+coursework entries to become one, University Coursework, which is shortened from the text approved
+before. Some entries describe a private repository; the owner asked for that too, with links only to
+what is public.
 
-The other four are as the owner approved them on 2026-08-17 (4e961f0) and confirmed as published on
-2026-10-14 (#49). Their descriptions were transcribed from `docs/CONTENT_DRAFT.md` on branch `phase6/content-draft`,
-which describes itself as *"a document to be corrected, not a set of records to be loaded"*.
+Animal Vision Simulator and Counter App are as approved on 2026-08-17 (4e961f0) and confirmed as
+published on 2026-10-14 (#49). Their descriptions were transcribed from `docs/CONTENT_DRAFT.md` on
+branch `phase6/content-draft`, which describes itself as *"a document to be corrected, not a set of
+records to be loaded"*.
 
 So:
 
 - **`projects.json` is the source of truth for what the site says.** Edit it, then re-run. The
   script never writes copy of its own and never edits the file.
-- The file carries `"_signedOff": false` until the owner approves the eight entries above. While it
-  is false, every run prints an `UNSIGNED-OFF COPY` banner, and nothing else changes. Setting it is
-  the owner's call.
-- Two entries carry **no dates at all, by decision** (both coursework entries). That is not an
-  oversight to be helpfully filled in; see the `_dates` note on each record and §5.4/§5.5 of the
+- The file carries `"_signedOff": true`. If it is ever false, every run prints an `UNSIGNED-OFF COPY`
+  banner, and nothing else changes. Setting it is the owner's call.
+- **The merge leaves two old rows behind.** A site seeded before it still holds "Algorithms & Data
+  Structures coursework (C++)" and "Numerical Methods coursework (Python)". Delete them in the admin
+  once University Coursework exists.
+- One entry carries **no dates at all, by decision** (University Coursework). That is not an
+  oversight to be helpfully filled in; see its `_dates` note and §5.4/§5.5 of the
   draft.
 - **System Equalizer's `startedOn` was a floor until 2026-08-17.** The draft inferred `2026-01-01`
   as the earliest month the work provably existed by. At sign-off the owner corrected it to November
@@ -88,7 +92,7 @@ export SEED_ADMIN_USERNAME=admin
 export SEED_ADMIN_PASSWORD=...          # never committed, never defaulted
 
 node content-seed/seed.mjs --dry-run    # show the plan, write nothing
-node content-seed/seed.mjs              # create or update all twelve
+node content-seed/seed.mjs              # create or update all eleven
 node content-seed/seed.mjs --remove     # delete stored projects whose title is in the data file
 node content-seed/seed.mjs --help
 ```
@@ -160,8 +164,8 @@ with no tags (#148).
 ## Idempotency
 
 **Titles are the seed's identity.** A run matches each record against stored projects by exact
-title: found means `PUT` (a full replacement), not found means `POST`. Running it twice leaves twelve
-projects, not twenty-four. Running it after editing `projects.json` updates the twelve in place, which is
+title: found means `PUT` (a full replacement), not found means `POST`. Running it twice leaves eleven
+projects, not twenty-two. Running it after editing `projects.json` updates the eleven in place, which is
 what makes the file a source of truth rather than a one-shot import.
 
 Title matching is used because the API offers nothing better: there is no external-id or slug
@@ -180,7 +184,7 @@ Known failure modes, stated plainly:
   because the script genuinely cannot tell it apart from something a human made. Delete it by hand.
 - **A hand-made project with one of these exact titles would be adopted** - overwritten by a normal
   run, deleted by `--remove`. This is the one case where "never touches what it didn't create"
-  depends on titles not colliding. The twelve titles are distinctive enough that this is unlikely,
+  depends on titles not colliding. The eleven titles are distinctive enough that this is unlikely,
   but it is a real limit of title matching rather than something the script defends against.
 - **Two stored projects sharing a seeded title is ambiguous, so the run refuses** rather than
   picking one - in **both** modes. `--remove` used to delete both silently, which turned a title
@@ -251,7 +255,7 @@ say what each image actually *contains*, which nothing on the frontend can inven
 
 ```jsonc
 {
-  "_signedOff": false,          // "_" keys are provenance notes, never sent to the API
+  "_signedOff": true,           // "_" keys are provenance notes, never sent to the API
   "projects": [
     {
       "_draft":  "...",         // where in CONTENT_DRAFT.md this came from

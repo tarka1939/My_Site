@@ -1,8 +1,8 @@
 {
   "_README": "content-seed/README.md",
   "_source": "docs/CONTENT_DRAFT.md on branch My_Site/phase6/content-draft (6c55446)",
-  "_warning": "NOT SIGNED OFF since the December 2026 refresh: System Equalizer was rewritten and seven entries are new (Kartografia, gnss-spp, GachaPlanner, VCMI Gameplay Features, Cultures Unified, the Claude guide and the Palworld mods). They wait for the owner's approval; set _signedOff back to true once given. The other four entries are unchanged since the owner approved them on 2026-08-17. Edit this file - it is the source of truth for what the site says, and seed.mjs never edits copy of its own.",
-  "_signedOff": false,
+  "_warning": "Signed off by the owner on 2026-12-22, for the December 2026 refresh: System Equalizer rewritten and seven entries added. The same day the owner asked for the two coursework entries to be merged; University Coursework is that merge, shortened from text approved on 2026-08-17. Animal Vision Simulator and Counter App are unchanged since that date. Edit this file - it is the source of truth for what the site says, and seed.mjs never edits copy of its own.",
+  "_signedOff": true,
   "_descriptionFormat": "description is an array of paragraphs, one unbroken string each. seed.mjs joins them with a blank line and appends a trailing newline, which is the structure the draft's YAML literal block scalar expressed; the differences from the draft are that its intra-paragraph line wrapping has been reflowed away (see _lineWrapping) and that its em and en dashes became the keyboard '-' (#301). The words are the draft's, unchanged. JSON has no multi-line string literal, and this file exists to be read and edited by a human.",
   "_lineWrapping": "The source draft hard-wraps its prose at ~90 columns; this file is REFLOWED, so paragraphs are single unbroken strings and wrap to whatever width the reader has. That was deliberate when it was done (b58d170, merged 2026-08-10 in #100): the detail page then rendered description as plain text with white-space: pre-wrap, which preserves *single* newlines as forced line breaks, not just blank lines - so transcribing the draft's wrapping verbatim would have pinned every paragraph to a hard break every ~92 characters regardless of viewport. 78 of the draft's wrapping newlines were replaced with single spaces across the five entries. No word changed and no length changed (one character swapped for another); none sat next to a hyphen or existing whitespace, so nothing joined wrongly. Since #206 the page renders Markdown, where a single newline is not a break, so that reason no longer holds; one string per paragraph is still this file's convention. Blank lines between paragraphs are still meaningful and are still how paragraph breaks are expressed - keep them by keeping the array elements separate. Do not re-wrap these strings by hand.",
   "_keyConvention": "Every key WITHOUT a leading underscore is a ProjectWriteRequest field from docs/openapi.yaml, verbatim. Keys WITH a leading underscore are provenance notes; seed.mjs builds each request body from an explicit field allowlist, so they can never reach the API.",
@@ -324,59 +324,32 @@
       ]
     },
     {
-      "_draft": "CONTENT_DRAFT.md sec 2.1 (copy), sec 5.4 (dates)",
-      "_dates": "BOTH BLANK BY DECISION, not for want of evidence (draft sec 5.4). This entry aggregates five separate projects, each built in under a month, so there is no single coherent period to report. Do not fill these in from the \"2024\" in two of the five folder names. Both null renders no period at all, which asserts nothing.",
-      "title": "Algorithms & Data Structures coursework (C++)",
+      "_draft": "Merged 2026-12-22, at the owner's request, from the entries \"Algorithms & Data Structures coursework (C++)\" and \"Numerical Methods coursework (Python)\", shortened from their approved text. Stored projects under those two titles are not removed by the seed; delete them in the admin after this one exists.",
+      "_dates": "BOTH BLANK BY DECISION, as in the two entries it replaces: it covers eight separate projects, so there is no single period to report.",
+      "title": "University Coursework",
       "startedOn": null,
       "completedOn": null,
       "description": [
-        "Five graded C++ assignments from a university Algorithms and Data Structures course, each solved with hand-written data structures rather than the standard library.",
-        "An RPN calculator parses infix arithmetic, converts it to postfix with the shunting-yard algorithm and evaluates it, supporting min, max, if and unary negation, on top of custom Stack, Queue, Vector and string containers.",
-        "A Hex board engine parses a serialised board, validates whether the position is legal and reachable, detects whether the game is over, and determines whether a given player can force a win within N moves.",
-        "A graph and tree toolkit runs classic analyses over both adjacency-matrix and adjacency-list representations: degree sequence, connected components, bipartiteness, vertex eccentricity, three greedy vertex-colouring heuristics (greedy, largest-first, saturation-largest-first), C4-subgraph counting and complement-graph edge counting - alongside a self-balancing AVL tree with duplicate-key counting.",
-        "A parser for a CSS-like stylesheet syntax reads selector/attribute/value blocks into custom list structures and answers queries against the parsed rules, with no parsing library.",
-        "A route planner builds a weighted graph from an ASCII city map, discovers connectivity by flood fill, and answers shortest-path queries between named stops using Dijkstra's algorithm over a custom hash map.",
-        "Each is a standalone Visual Studio solution (MSVC v143, x64) and ships with the numbered input and expected-output fixtures it was graded against. This is coursework, published as evidence of fundamentals rather than as production software."
+        "Eight projects from two university courses, with the algorithms and data structures written by hand rather than taken from a library. They are published as evidence of fundamentals, not as production software.",
+        "**Algorithms and Data Structures (C++):** a calculator that converts infix expressions to postfix and evaluates them, a Hex board engine that checks positions and looks for forced wins, a set of graph algorithms alongside an AVL tree, a parser for a CSS-like language, and a route planner that runs Dijkstra's algorithm on an ASCII map.",
+        "**Numerical Methods (Python):** a trading simulation driven by the MACD indicator, a comparison of Jacobi, Gauss-Seidel and LU solvers on systems of up to roughly 4,000 unknowns, and elevation profiles rebuilt from sparse samples with Lagrange polynomials and cubic splines."
       ],
       "tags": [
         "c++",
+        "python",
         "algorithms",
         "data-structures",
-        "coursework",
-        "university"
-      ],
-      "links": [
-        {
-          "label": "GitHub repository",
-          "url": "https://github.com/tarka1939/Repozytorium_Projektow_AISD"
-        }
-      ],
-      "images": []
-    },
-    {
-      "_draft": "CONTENT_DRAFT.md sec 2.2 (copy), sec 5.5 (dates)",
-      "_dates": "BOTH BLANK BY DECISION, same structural reason as the AISD entry (draft sec 5.5): three separate projects, each under a month. The draft explicitly WITHDRAWS the startedOn 2025-03-01 candidate it had floated, because that evidence dates one of the three projects and a lone startedOn would publish \"March 2025 - ongoing\" about finished coursework.",
-      "title": "Numerical Methods coursework (Python)",
-      "startedOn": null,
-      "completedOn": null,
-      "description": [
-        "Three university Numerical Methods projects, each implementing a classical algorithm from scratch rather than calling a library, then applying it to a real dataset and plotting or benchmarking the result.",
-        "The first implements the MACD indicator from a recursive exponential moving average and uses it to drive a simple buy/sell simulation over historical price data, plotting the signal and the resulting capital curve.",
-        "The second generates large banded linear systems and solves them three ways - Jacobi iteration, Gauss-Seidel iteration and LU factorisation - then benchmarks convergence behaviour, residual error and wall-clock time across problem sizes up to roughly 4000 unknowns, including log-scale comparisons.",
-        "The third reconstructs continuous elevation profiles from sparsely sampled route data using Lagrange polynomial interpolation and cubic splines, and compares uniform against Chebyshev node placement to show how node choice controls the oscillation that polynomial interpolation develops at the edges of its range.",
-        "Written in Python with NumPy, pandas and matplotlib. This is coursework: the algorithms are written out longhand to show the mechanics, not tuned for production use."
-      ],
-      "tags": [
-        "python",
         "numerical-methods",
-        "numpy",
-        "matplotlib",
         "coursework",
         "university"
       ],
       "links": [
         {
-          "label": "GitHub repository",
+          "label": "Algorithms and Data Structures on GitHub",
+          "url": "https://github.com/tarka1939/Repozytorium_Projektow_AISD"
+        },
+        {
+          "label": "Numerical Methods on GitHub",
           "url": "https://github.com/tarka1939/Repozytorium_Projektow_MN"
         }
       ],
