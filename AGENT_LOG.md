@@ -309,6 +309,20 @@ Copy this block per entry:
 
 <!-- Add entries below, most recent first -->
 
+## 2026-12-22 - Dispatched session: a contract promise the filter chain could not keep (#356)
+
+**Task given:** Let content changes reach the site from outside, with the owner approving each one.
+
+**Agent(s) used:** One session (Opus) wrote the decision record, the contract, the backend and the frontend, in that order. No second agent has reviewed it yet.
+
+**What went wrong (be specific):** The first draft of the contract said `POST /proposals` answers 404 while the feature is off, copied from analytics. Analytics permits its paths to everyone, so the dispatcher gets to say 404. This path is guarded by a key, and with the feature off no key is valid, so the caller can only ever get a 401.
+
+**How it was caught:** By reading `SecurityConfig` before writing the controller. No test would have failed: the one to write would have been written to the draft.
+
+**Fix applied:** The contract says 401, and `ProposalDisabledIntegrationTest` pins it. The row lock behind "approve once" was checked by deleting it: eight simultaneous approvals of one new project then all succeeded, and the test failed.
+
+**Takeaway for next time:** A sentence copied from a neighbouring endpoint carries that endpoint's security rule with it. Check the rule before the sentence.
+
 ## 2026-11-25 - Dispatched session: a comparison run only where nothing could differ (#339, PR #341)
 
 **Task given:** Make the admin messages list fit a phone, on the model of #312's stacked project list.
