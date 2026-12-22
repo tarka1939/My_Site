@@ -1,25 +1,25 @@
 {
   "_README": "content-seed/README.md",
   "_source": "docs/CONTENT_DRAFT.md on branch My_Site/phase6/content-draft (6c55446)",
-  "_warning": "Signed off by the owner on 2026-08-17: all five entries approved as written, with one change - System Equalizer's startedOn, the single date nobody had vouched for, was corrected from the inferred 2026-01-01 floor to the real November 2025. Edit this file - it is the source of truth for what the site says, and seed.mjs never edits copy of its own.",
-  "_signedOff": true,
+  "_warning": "NOT SIGNED OFF since the December 2026 refresh: System Equalizer was rewritten, and Cultures Unified and VCMI Gameplay Features are new. Those three wait for the owner's approval; set _signedOff back to true once given. The other four entries are unchanged since the owner approved them on 2026-08-17. Edit this file - it is the source of truth for what the site says, and seed.mjs never edits copy of its own.",
+  "_signedOff": false,
   "_descriptionFormat": "description is an array of paragraphs, one unbroken string each. seed.mjs joins them with a blank line and appends a trailing newline, which is the structure the draft's YAML literal block scalar expressed; the differences from the draft are that its intra-paragraph line wrapping has been reflowed away (see _lineWrapping) and that its em and en dashes became the keyboard '-' (#301). The words are the draft's, unchanged. JSON has no multi-line string literal, and this file exists to be read and edited by a human.",
   "_lineWrapping": "The source draft hard-wraps its prose at ~90 columns; this file is REFLOWED, so paragraphs are single unbroken strings and wrap to whatever width the reader has. That was deliberate when it was done (b58d170, merged 2026-08-10 in #100): the detail page then rendered description as plain text with white-space: pre-wrap, which preserves *single* newlines as forced line breaks, not just blank lines - so transcribing the draft's wrapping verbatim would have pinned every paragraph to a hard break every ~92 characters regardless of viewport. 78 of the draft's wrapping newlines were replaced with single spaces across the five entries. No word changed and no length changed (one character swapped for another); none sat next to a hyphen or existing whitespace, so nothing joined wrongly. Since #206 the page renders Markdown, where a single newline is not a break, so that reason no longer holds; one string per paragraph is still this file's convention. Blank lines between paragraphs are still meaningful and are still how paragraph breaks are expressed - keep them by keeping the array elements separate. Do not re-wrap these strings by hand.",
   "_keyConvention": "Every key WITHOUT a leading underscore is a ProjectWriteRequest field from docs/openapi.yaml, verbatim. Keys WITH a leading underscore are provenance notes; seed.mjs builds each request body from an explicit field allowlist, so they can never reach the API.",
   "projects": [
     {
-      "_draft": "CONTENT_DRAFT.md sec 1.1 (copy), sec 5.1 (dates)",
+      "_draft": "Rewritten 2026-12-22 from the repository's docs/en/README.md, ARCHITECTURE.md and TEST_RESULTS.md (runs 16 and 17). The August copy described faults that have since been fixed: an APO that never applied its curve, no Windows IPC, a daemon that only built on Linux.",
       "_dates": "Both fields are now CONFIRMED by the owner, on different days. completedOn null = ongoing: 2026-08-09 (\"still WIP\"). startedOn 2025-11-01: 2026-08-17, on being shown the entries for sign-off. That answer replaced an INFERRED floor of 2026-01-01, which the draft (sec 5.1) had derived from the earliest dated artifact in the repo - a report signed 29 January 2026 - while saying plainly that the work \"could easily have started in 2025.\" It had. The inference was sound and still wrong by two months, which is the argument for having asked. The day part is a convention, not a claim: the owner gave a month, and the site renders month and year only.",
-      "_images": "These two files are architecture DIAGRAMS, not screenshots, and images[0] becomes the list-card thumbnail. The alt text no longer misdescribes them: issue #87 (commit c730443, already on this branch) replaced the old hardcoded \"<title> screenshot N\" with projectImageAlt(), which emits \"System Equalizer, image 1 of 2\" and cites these very diagrams as the reason it exists. Draft sec 1.1 still leaves the content choice open: keep them, drop to [], or replace with a real GUI screenshot the repo does not yet contain.",
+      "_images": "GUI screenshots from the thesis figures. They replace the two architecture diagrams, which date from July 2026 and still label the Windows APO path as broken.",
       "title": "System Equalizer",
       "startedOn": "2025-11-01",
       "completedOn": null,
       "description": [
-        "A cross-platform, system-level audio equalizer built around a shared C++17 DSP core, with three cooperating modules: a real-time audio daemon and a Windows Audio Processing Object in C++, a 10-band visualiser and settings GUI in C#/Avalonia, and a Python room-correction curve generator.",
-        "The DSP core is platform-agnostic - RBJ peaking biquad filters cascaded into a 10-band equalizer, plus an overlap-add FFT block-convolution engine prepared for FIR filtering. Two independent hosts link that core: a Windows APO DLL that hooks the Windows Audio Engine through COM, and a cross-platform daemon that runs as a PipeWire filter node on Linux and exposes a JSON-line IPC socket. The GUI and the Python tool talk only to the daemon.",
-        "CurveGen, the Python side, takes a WAV measurement, estimates a power spectral density, applies fractional-octave smoothing, inverts the result against a Harman target blend, and writes a JSON preset. It can also emit an Equalizer APO configuration file instead, and render a four-panel validation report - recorded input, generated curve, expected output, and an optional post-correction re-measurement - in both FFT and 1/3-octave views.",
-        "What is and isn't verified is documented rather than glossed over. The repository's ARCHITECTURE.md carries a \"Known issues and discrepancies\" section, written while adding tests rather than inferred from the design: the Windows APO path almost certainly never applies the configured curve, because LockForProcess() and APOProcess() each declare their own function-local static equalizer instance, so the object that gets configured is not the object that processes audio. It is flagged high severity and, per that document, unconfirmed on real hardware. Windows IPC is a stub at both ends, and the daemon does not build on Windows or macOS. The FFT convolution engine is a live stage of the execution pipeline on the Linux daemon, but deliberately not on the Windows APO, which still runs the IIR cascade alone. The Equalizer APO export path exists precisely so the curve-generation maths can be validated offline while those gaps stand.",
-        "Tests cover the biquad and 10-band cascade maths, the overlap-add engine, the combined FIR+IIR pipeline's routing rules, the daemon's real-time/non-real-time state handoff, the IPC protocol over a real Unix socket, the APO's per-block gain and clamp maths, and the whole Python measurement and correction pipeline. The GUI has no automated tests and the PipeWire backend is untested; ARCHITECTURE.md says so, and says why."
+        "A system-wide audio equalizer with automated room correction: measure how a speaker sounds in a room, generate a correction curve, apply it to everything the computer plays, then measure again to check the result. It is my engineering thesis project.",
+        "It has three cooperating parts. The audio engine is C++17 and runs in two hosts: an Audio Processing Object loaded by the Windows audio engine, and a daemon that uses WASAPI on Windows and PipeWire on Linux. The desktop app, in C# and Avalonia, runs the measurements, plots the results and edits the correction. CurveGen, in Python, turns a recorded measurement into filters.",
+        "The engine runs up to 128 biquad filters and a partitioned FFT convolver for long FIR corrections. Designing filters and loading curves happens on a separate control thread, so the real-time audio callback never waits for them.",
+        "Results are measured, not assumed. In an ordinary room, two correction passes brought the deviation from a flat response above 100 Hz from 4.39 dB to 0.84 dB RMS. In an anechoic chamber, the program's own measurements agreed with an NTi XL2 sound level meter to within 0.3 dB RMS from 125 Hz to 10 kHz.",
+        "Automated tests cover the DSP, the daemon and its protocol, the Windows component, the measurement and correction code, and the app. The live runs are written up in the repository together with their failures and limits. One of those limits: the room figures come from an uncalibrated laptop microphone, so they show that the correction loop works rather than how accurate the sound is in absolute terms."
       ],
       "tags": [
         "c++",
@@ -37,14 +37,82 @@
           "url": "https://github.com/tarka1939/Equalizer"
         },
         {
-          "label": "Architecture notes",
-          "url": "https://github.com/tarka1939/Equalizer/blob/main/ARCHITECTURE.md"
+          "label": "Architecture",
+          "url": "https://github.com/tarka1939/Equalizer/blob/main/docs/en/ARCHITECTURE.md"
+        },
+        {
+          "label": "Test results",
+          "url": "https://github.com/tarka1939/Equalizer/blob/main/docs/en/TEST_RESULTS.md"
         }
       ],
       "images": [
-        "https://raw.githubusercontent.com/tarka1939/Equalizer/main/docs/diagrams/dsp_execution_pipeline.svg",
-        "https://raw.githubusercontent.com/tarka1939/Equalizer/main/docs/diagrams/curvegen_data_flow_pipeline.svg"
+        "https://raw.githubusercontent.com/tarka1939/Equalizer/main/thesis/figures/out/gui_eq.png",
+        "https://raw.githubusercontent.com/tarka1939/Equalizer/main/thesis/figures/out/gui_measure.png"
       ]
+    },
+    {
+      "_draft": "New 2026-12-22, from the branches of the fork and the feature notes kept with it.",
+      "_dates": "INFERRED from the commit history (first commit 2026-10-02, latest 2026-12-09), not confirmed by the owner.",
+      "title": "VCMI Gameplay Features",
+      "startedOn": "2026-10-01",
+      "completedOn": null,
+      "description": [
+        "New gameplay features for VCMI, the open-source engine for Heroes of Might and Magic III, developed in my own fork of its large C++ codebase.",
+        "Remote recruitment lets a player recruit creatures from dwellings they own without sending a hero there. It needed a rule in the shared game library, validation on the server, and a new window on the town screen.",
+        "Joining sympathy changes which creatures count as the same kind when a neutral army decides whether to join a hero, and adds a setting for a same-faction bonus.",
+        "Claimable buildings let a hero take ownership of weekly resource buildings, which then pay out every week and show their owner's flag on the map.",
+        "The work follows the engine's own structure: rules live in the shared library, the server checks every recruitment request, and game settings turn remote recruitment, the same-faction bonus and claimable buildings on or off. Each feature comes with unit tests. The branches build on each other and live in the fork; they have not been submitted to the main project."
+      ],
+      "tags": [
+        "c++",
+        "game-development",
+        "open-source",
+        "modding"
+      ],
+      "links": [
+        {
+          "label": "Fork on GitHub",
+          "url": "https://github.com/tarka1939/vcmi"
+        },
+        {
+          "label": "All changes compared with VCMI 1.7.5",
+          "url": "https://github.com/vcmi/vcmi/compare/1.7.5...tarka1939:vcmi:feature/claimable-buildings"
+        }
+      ],
+      "images": []
+    },
+    {
+      "_draft": "New 2026-12-22, from the repository's README.md, PLAN.md, CHECKLIST.md and the v0.1.2 release notes.",
+      "_dates": "INFERRED from the commit history (first commit 2026-11-12), not confirmed by the owner. completedOn null: the latest release calls itself a test build.",
+      "title": "Cultures Unified",
+      "startedOn": "2026-11-01",
+      "completedOn": null,
+      "description": [
+        "One English install that brings together four campaigns of the Cultures strategy games from the early 2000s, running at the resolution of a modern screen.",
+        "The games share an engine but shipped separately, and the last one, Cultures - Die Saga, has its campaigns in German. This project uses that version as the base, ports the Cultures 2 campaign into it, translates those campaigns into English, and puts the scenarios from all the games in one list.",
+        "There is no source code to work from, so the engine was studied with Ghidra and extended from outside. A loader library in C hooks the running game to add the missing campaign screen, draw the world at native resolution with a larger minimap, and redraw the text in a sharp TrueType font. Every hook checks the bytes it is about to replace and stays off if they differ.",
+        "Python tools read and write the game's archive, map and text formats, and a build script assembles the result. A setup wizard does the same for players who have no development tools.",
+        "The repository contains no game files: you need your own copies of the games. The current release is a test build, and the campaigns have not been played through from start to finish yet."
+      ],
+      "tags": [
+        "c",
+        "python",
+        "reverse-engineering",
+        "game-development",
+        "modding",
+        "windows"
+      ],
+      "links": [
+        {
+          "label": "GitHub repository",
+          "url": "https://github.com/tarka1939/Cultures-Unified"
+        },
+        {
+          "label": "Download (test build)",
+          "url": "https://github.com/tarka1939/Cultures-Unified/releases/latest"
+        }
+      ],
+      "images": []
     },
     {
       "_draft": "CONTENT_DRAFT.md sec 1.2 (copy), sec 5.2 (dates)",
