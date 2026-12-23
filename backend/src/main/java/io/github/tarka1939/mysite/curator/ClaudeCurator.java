@@ -58,7 +58,8 @@ class ClaudeCurator {
         - Leave out installation steps, badges and praise.
         - Tags are lower case, at most 10. Use tagsInUse where one fits.
         - Links are at most 10, with a short label. Use only addresses in the README or the current links, \
-        or pages of the repository itself.
+        or pages of the repository itself. The same goes for a link inside any text you write, which \
+        otherwise may only lead to a path given here, such as /projects/....
         - Change featured only when the README makes this project clearly stronger or weaker than the ones \
         featured now. About three should be.
 

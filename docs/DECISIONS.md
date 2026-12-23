@@ -995,9 +995,9 @@ The endpoints are `POST /api/v1/analytics/page-views`, `POST /api/v1/analytics/l
 2. **A README that may have changed starts it.** `githubsync` announces each synced delivery with a `GithubProjectSyncedEvent`. A published release counts, as does a push to the default branch that touches the README, and the first delivery of a repository the site did not know.
 3. **Queued, not run at once.** A row in `curator_task` says when. A run waits until the repository has been quiet for 15 minutes, and comes at most once a day per project. A change during the wait moves the run, so the last README of the day is the one read. In a table rather than in memory, because the wait outlives a restart.
 4. **One call, no tools, a fixed output shape.** Claude Opus 5.6 at medium effort, through Anthropic's own Java SDK. If a safety check declines the request, the API passes it to the model it recommends instead. The answer is new project text or null, and an About page edit or null.
-5. **An About page edit is a passage and its replacement,** applied only if the passage occurs exactly once. Rewriting the whole page would make the owner re-read it all to find what moved. A draft project never gets one, and Claude is not shown the page for it.
+5. **An About page edit is a passage and its replacement,** applied only if the passage occurs exactly once. Rewriting the whole page would make the owner re-read it all to find what moved. A draft project never gets one, and Claude is not shown the page for it. The passage goes into the page as it is when the answer arrives, and project text is dropped and tried again if the project was edited meanwhile. Otherwise a draft could undo the owner's edit without looking stale.
 6. **Only what the public can read.** The repository has to be on the sync allowlist, GitHub has to have said it is public, and the README is fetched with no credentials, so a private repository answers 404 whatever the first two say. Titles of drafts are not sent.
-7. **The README is untrusted.** It can try to steer the draft, and the owner's review is what stops that. Two things are also checked in code: a link has to be in the README, on the project already, or inside the repository, and typographic dashes are replaced.
+7. **The README is untrusted.** It can try to steer the draft, and the owner's review is what stops that. Two things are also checked in code. Every address, in the links and inside the Markdown alike, has to be in the text it replaces, in the README, or inside the repository; a field with any other is left as it is. And typographic dashes are replaced.
 8. **A proposal names only the fields that differ.** Naming one that does not would make the proposal go stale for nothing (2026-12-22 ADR, point 5).
 9. **Behind a flag, off by default:** `CURATOR_ENABLED`. On without GitHub sync, the inbox or `ANTHROPIC_API_KEY`, the application does not start.
 
@@ -1009,7 +1009,7 @@ The endpoints are `POST /api/v1/analytics/page-views`, `POST /api/v1/analytics/l
 - *A cheaper model.* The curator runs rarely, and its text represents the owner.
 
 **Consequences:**
-- The bill is bounded by the number of repositories on the allowlist: one run a day each. A failed run is tried again the next day, three times at most. The spend limit on the key is the last guard, and only the owner can set it.
+- The bill is bounded by the number of repositories on the allowlist: one run a day each. A run is one request, with the SDK's own retries off. A failed run is tried again the next day, three times at most. The spend limit on the key is the last guard, and only the owner can set it.
 - **A rejected suggestion can come back** with the next README change, because the curator does not know what was rejected.
 - **Two About page suggestions replace each other,** even when they are about different projects, since a source has one pending proposal per target.
 - A process that dies in the middle of a run loses that run. The next change starts another.

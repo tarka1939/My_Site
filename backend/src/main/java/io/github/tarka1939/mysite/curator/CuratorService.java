@@ -148,8 +148,8 @@ class CuratorService {
         } catch (AnthropicException | RestClientException e) {
             retryLater(task, e.getClass().getSimpleName() + ": " + e.getMessage());
         } catch (RuntimeException e) {
-            // Not retried: whatever this is, another paid call is unlikely to mend it.
             log.error("Curator failed on project {}", id, e);
+            retryLater(task, e.getClass().getSimpleName());
         }
     }
 
@@ -185,15 +185,21 @@ class CuratorService {
                 .toList(),
             aboutPage));
 
-        if (draft.project() != null) {
-            ProposedProject changes = changes(project, draft.project(), readme.get());
-            submit(project, draft.project().reason(), project.id(), new ProposalContent(changes, null));
+        // Read again: the owner can have edited the site during the call. A proposal records the text it
+        // is filed against, so one built from older text would undo that edit and not look stale.
+        ProjectResponse now = projects.getProject(project.id());
+        if (!repository.equals(now.repoFullName())
+            || draft.project() != null && !describe(now).equals(describe(project))) {
+            throw new CuratorException("The project was edited while Claude was drafting", true);
         }
-        if (draft.about() != null && aboutPage != null) {
-            edited(aboutPage, draft.about()).ifPresentOrElse(
-                body -> submit(project, draft.about().reason(), null, new ProposalContent(null, body)),
-                () -> log.warn("Curator dropped an About page edit for project {}: its passage does not occur"
-                    + " exactly once", project.id()));
+        if (draft.project() != null) {
+            submit(now, draft.project().reason(), now.id(),
+                new ProposalContent(changes(now, draft.project(), readme.get()), null));
+        }
+        if (draft.about() != null && aboutPage != null && now.published()) {
+            // The passage goes into the page as it is now, so an edit elsewhere on it is kept.
+            edited(about.get().body(), draft.about(), repositoryUrl(now), readme.get()).ifPresent(
+                body -> submit(now, draft.about().reason(), null, new ProposalContent(null, body)));
         }
         if (draft.project() == null && draft.about() == null) {
             log.info("Curator found nothing to change for project {}", project.id());
@@ -237,17 +243,28 @@ class CuratorService {
      */
     private static ProposedProject changes(ProjectResponse project, CuratorDraft.ProjectText draft, String readme) {
         List<LinkDto> current = links(project);
-        String repositoryUrl = "https://github.com/" + project.repoFullName();
         List<LinkDto> links = draft.links().stream()
-            .filter(link -> isKnown(link.url(), current, repositoryUrl, readme))
             .map(link -> new LinkDto(plainDashes(link.label()), link.url()))
             .toList();
+        String description = plainDashes(draft.description());
+        KnownAddresses known = new KnownAddresses(repositoryUrl(project), readme,
+            current.stream().map(LinkDto::url).collect(Collectors.joining("\n", "", "\n")) + project.description());
+        // The field stays as it is, rather than losing the one link: a link Claude only misspelled
+        // would otherwise be proposed for removal, with nothing to say why.
+        if (!known.areAll(links)) {
+            log.warn("Curator left the links of project {} alone: the draft has an unknown address", project.id());
+            links = current;
+        }
+        if (!known.areAllIn(description)) {
+            log.warn("Curator left the description of project {} alone: the draft has an unknown address", project.id());
+            description = project.description();
+        }
         List<String> newTags = draft.tags().stream().map(CuratorService::lower).distinct().toList();
         Set<String> currentTags = project.tags().stream().map(tag -> lower(tag.name())).collect(Collectors.toSet());
 
         return new ProposedProject(
             unlessSame(plainDashes(draft.title()), project.title()),
-            unlessSame(plainDashes(draft.description()), project.description()),
+            unlessSame(description, project.description()),
             unlessSame(links, current),
             null,
             new HashSet<>(newTags).equals(currentTags) ? null : newTags,
@@ -257,21 +274,23 @@ class CuratorService {
             null);
     }
 
-    /** An address nobody wrote down is one Claude made up, or was talked into. */
-    private static boolean isKnown(String url, List<LinkDto> current, String repositoryUrl, String readme) {
-        return current.stream().anyMatch(link -> link.url().equals(url))
-            || url.startsWith("https://")
-                && (url.equalsIgnoreCase(repositoryUrl)
-                    || lower(url).startsWith(lower(repositoryUrl) + "/")
-                    || readme.contains(url));
+    private static String repositoryUrl(ProjectResponse project) {
+        return "https://github.com/" + project.repoFullName();
     }
 
-    private static Optional<String> edited(String page, CuratorDraft.AboutEdit edit) {
+    private static Optional<String> edited(String page, CuratorDraft.AboutEdit edit, String repositoryUrl, String readme) {
         int at = edit.find().isBlank() ? -1 : page.indexOf(edit.find());
         if (at < 0 || page.indexOf(edit.find(), at + 1) >= 0) {
+            log.warn("Curator dropped an About page edit: its passage does not occur exactly once");
             return Optional.empty();
         }
-        return Optional.of(page.substring(0, at) + plainDashes(edit.replace()) + page.substring(at + edit.find().length()));
+        String body = page.substring(0, at) + plainDashes(edit.replace()) + page.substring(at + edit.find().length());
+        // The whole page and not the replacement alone, which could complete a link begun outside it.
+        if (!new KnownAddresses(repositoryUrl, readme, page).areAllIn(body)) {
+            log.warn("Curator dropped an About page edit: it has an unknown address");
+            return Optional.empty();
+        }
+        return Optional.of(body);
     }
 
     /** The owner's rule for the site's text (CLAUDE.md, "No typographic dashes"), held here as well as asked for. */

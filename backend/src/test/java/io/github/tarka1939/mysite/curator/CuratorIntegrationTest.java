@@ -92,6 +92,8 @@ class CuratorIntegrationTest {
     private static volatile String readme;
     private static volatile int claudeStatus;
     private static volatile String claudeBody;
+    /** What the owner does while Claude is answering. */
+    private static volatile Runnable duringTheCall;
 
     record Sent(String beta, String body) {
     }
@@ -145,6 +147,7 @@ class CuratorIntegrationTest {
         readmeStatus = 200;
         readme = README;
         claudeStatus = 200;
+        duringTheCall = () -> { };
         answer(null, null);
     }
 
@@ -277,19 +280,42 @@ class CuratorIntegrationTest {
     }
 
     @Test
-    void onlyAddressesTheRepositoryOrTheSiteAlreadyHave_areKept() {
+    void addressesTheRepositoryOrTheSiteAlreadyHave_areKept() {
         answer(text("Tool", "It counts.", List.of("java"), List.of(
             link("Repo", "https://example.com/r"),
             link("Manual", "https://example.com/manual"),
-            link("Docs", "https://github.com/Someone/Tool/blob/main/docs/A.md"),
-            link("Lookalike", "https://github.com/someone/tool-evil"),
-            link("Made up", "https://evil.example/x"),
-            link("Script", "javascript:alert(1)"))), null);
-
+            link("Docs", "https://github.com/Someone/Tool/blob/main/docs/A.md"))), null);
         run();
-
         assertThat(proposed(pending().getFirst()).project().links()).extracting(LinkDto::label)
             .containsExactly("Repo", "Manual", "Docs");
+    }
+
+    @Test
+    void anUnknownAddress_leavesItsFieldAsItIs_andTheRestIsStillFiled() {
+        answer(text("Tool 2", "See [this](https://evil.example/x).", List.of("java"),
+            List.of(link("Made up", "https://evil.example/x"))), edit("it counts", "[it](//evil.example)"));
+        run();
+        assertThat(pending()).hasSize(1);
+        assertThat(proposed(pending().getFirst()).project()).isEqualTo(
+            new ProposedProject("Tool 2", null, null, null, null, null, null, null, null));
+    }
+
+    @Test
+    void aProjectEditedDuringTheCall_isNotOverwritten_butTriedAgain() {
+        answer(text("Tool", "It sorts.", List.of("java"), List.of()), null);
+        duringTheCall = () -> jdbc.sql("UPDATE project SET description = 'Edited.' WHERE id = ?").param(project).update();
+        run();
+        assertThat(pending()).isEmpty();
+        assertThat(dueCount()).isEqualTo(1);
+    }
+
+    @Test
+    void anAboutPageEditedDuringTheCall_keepsThatEdit() {
+        answer(null, edit("it counts", "it sorts"));
+        duringTheCall = () -> about.replace(ABOUT.replace("Hello.", "Welcome."));
+        run();
+        assertThat(proposed(pending().getFirst()).aboutBody())
+            .isEqualTo(ABOUT.replace("Hello.", "Welcome.").replace("it counts", "it sorts"));
     }
 
     @Test
@@ -468,6 +494,7 @@ class CuratorIntegrationTest {
                 CLAUDE_REQUESTS.add(new Sent(
                     String.join(",", exchange.getRequestHeaders().getOrDefault("anthropic-beta", List.of())),
                     new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
+                duringTheCall.run();
                 respond(exchange, claudeStatus, "application/json", claudeBody);
             });
             server.start();

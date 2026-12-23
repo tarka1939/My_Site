@@ -16,8 +16,8 @@ import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 @EnableScheduling
 class CuratorConfig {
 
-    /** A draft takes Claude well under a minute. This only stops a dead connection holding the job. */
-    private static final Duration TIMEOUT = Duration.ofMinutes(5);
+    /** Room for the longest answer allowed. Nobody waits for it, and nothing else uses the job's thread. */
+    private static final Duration TIMEOUT = Duration.ofMinutes(10);
 
     @Bean(destroyMethod = "close")
     AnthropicClient anthropicClient(@Value("${app.anthropic.api-key:}") String apiKey) {
@@ -27,6 +27,7 @@ class CuratorConfig {
                     + " a space or a non-ASCII character in it. Set the key, or set app.curator.enabled=false.");
         }
         // Not fromEnv(): that would also accept credentials nobody configured for this.
-        return AnthropicOkHttpClient.builder().apiKey(apiKey).timeout(TIMEOUT).build();
+        // No retries: the queue has its own, a day apart, and one run is to be one request.
+        return AnthropicOkHttpClient.builder().apiKey(apiKey).timeout(TIMEOUT).maxRetries(0).build();
     }
 }
