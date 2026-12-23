@@ -29,7 +29,11 @@ record KnownAddresses(String repositoryUrl, String readme, String current) {
         return links.stream().allMatch(link -> isKnown(link.url()));
     }
 
-    /** Whether every link in this Markdown is known, or leads to a page of this site. */
+    /**
+     * Whether every link in this Markdown is known, or leads to a page of this site. Best effort: it
+     * reads patterns and does not parse, so Markdown written to get past it can. The owner's review of
+     * the raw text is the control (docs/DECISIONS.md, 2026-12-23, point 7).
+     */
     boolean areAllIn(String markdown) {
         Stream<String> writtenOut = WRITTEN_OUT.matcher(markdown).results()
             .map(match -> match.group().replaceAll(TRAILING_PUNCTUATION + "+$", ""));
