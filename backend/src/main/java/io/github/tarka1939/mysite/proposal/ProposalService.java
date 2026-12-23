@@ -64,8 +64,8 @@ public class ProposalService {
     /**
      * Files a proposal. Superseding the source's earlier one and inserting this one are two
      * statements with no lock between them, so two submissions at the same moment can both stay
-     * pending. Accepted, for the reason the ADR gives: the admin sees both, and approving one makes
-     * the other stale.
+     * pending. Accepted, for the reasons the ADR gives: the admin sees both, and approving one stops
+     * the other wherever the two overlap.
      */
     @Transactional
     public ProposalReceipt submit(ProposalSubmission submission) {
@@ -88,10 +88,16 @@ public class ProposalService {
         }
 
         Instant now = Instant.now();
-        // Two proposals to add a project have nothing that says they are the same project, so
-        // neither retires the other.
         if (target == ProposalTarget.ABOUT || projectId != null) {
             repository.supersedePending(submission.source(), target, projectId, now);
+        }
+        if (target == ProposalTarget.PROJECT) {
+            // Only a repository says that two proposals to add a project mean the same one. Asked for
+            // an existing project too: it may have been created since the earlier proposal.
+            String repoFullName = proposed.project().over(base == null ? null : base.project()).repoFullName();
+            if (repoFullName != null) {
+                repository.supersedePendingNewProject(submission.source(), repoFullName, now);
+            }
         }
         ContentProposal saved = repository.save(new ContentProposal(
             target, projectId, submission.source(), submission.reason(), proposed, base, now));
@@ -124,7 +130,7 @@ public class ProposalService {
         }
         return new ProposalDetailResponse(
             ProposalResponse.from(proposal), proposal.getProposed(), current, published,
-            proposal.isPending() && isStale(proposal, current));
+            proposal.isPending() && isStale(proposal, current, proposal.getProposed()));
     }
 
     /**
@@ -141,14 +147,14 @@ public class ProposalService {
         ContentProposal proposal = findPendingForUpdate(id);
         ProposalTarget target = proposal.getTarget();
         ProposalContent current = currentContent(target, proposal.getProjectId());
-        if (isStale(proposal, current)) {
-            throw new ProposalConflictException(
-                "The content has changed since this proposal was made. Reject it and ask for a new one.");
-        }
-
         ProposalContent toApply = approval.content() != null ? approval.content() : proposal.getProposed();
         if (targetOf(toApply) != target) {
             throw new InvalidProposalException("content", "must match what the proposal changes");
+        }
+        // The admin's edit is checked as well, since it can name a field the proposal did not.
+        if (isStale(proposal, current, proposal.getProposed()) || isStale(proposal, current, toApply)) {
+            throw new ProposalConflictException(
+                "The content has changed since this proposal was made. Reject it and ask for a new one.");
         }
         requireValid(target, toApply, current);
 
@@ -211,9 +217,21 @@ public class ProposalService {
             : ProposalContent.ofProject(ProposedProject.snapshotOf(projectService.getProject(projectId)));
     }
 
-    /** By content, not by updated_at: GitHub sync moves that on every push. */
-    private static boolean isStale(ContentProposal proposal, ProposalContent current) {
-        return proposal.getBase() != null && !proposal.getBase().equals(current);
+    /**
+     * Whether a field {@code written} names has changed since the proposal was made. The others keep
+     * their live value ({@link ProposedProject#over}), so a change to one of them is in no danger.
+     * By content, not by updated_at: GitHub sync moves that on every push.
+     */
+    private static boolean isStale(ContentProposal proposal, ProposalContent current, ProposalContent written) {
+        ProposalContent base = proposal.getBase();
+        if (base == null) {
+            return false;
+        }
+        if (proposal.getTarget() == ProposalTarget.ABOUT) {
+            return !base.equals(current);
+        }
+        return !base.project().onlyNamedBy(written.project())
+            .equals(current.project().onlyNamedBy(written.project()));
     }
 
     private static boolean changesNothing(ProposalTarget target, ProposalContent proposed, ProposalContent base) {

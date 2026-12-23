@@ -313,15 +313,20 @@ Copy this block per entry:
 
 **Task given:** Let content changes reach the site from outside, with the owner approving each one.
 
-**Agent(s) used:** One session (Opus) wrote the decision record, the contract, the backend and the frontend, in that order. No second agent has reviewed it yet.
+**Agent(s) used:** One session (Opus) wrote the decision record, the contract, the backend and the frontend, in that order. A second session then gave the PR a cold review.
 
-**What went wrong (be specific):** The first draft of the contract said `POST /proposals` answers 404 while the feature is off, copied from analytics. Analytics permits its paths to everyone, so the dispatcher gets to say 404. This path is guarded by a key, and with the feature off no key is valid, so the caller can only ever get a 401.
+**What went wrong (be specific):** Four things. The review found the last three.
 
-**How it was caught:** By reading `SecurityConfig` before writing the controller. No test would have failed: the one to write would have been written to the draft.
+1. The first draft of the contract said `POST /proposals` answers 404 while the feature is off, copied from analytics. Analytics permits its paths to everyone, so the dispatcher gets to say 404. This path is guarded by a key, and with the feature off no key is valid, so the caller can only ever get a 401.
+2. The review page ticked "Publish on the site" in advance, although the decision record calls publishing the admin's tick. It also showed a repository only when the proposal changed it. Approving text for a draft that GitHub sync had made would have put the repository's name in the public API, where nothing can clear it, without the page saying so.
+3. A proposal went stale when any curated field changed. Marking a project as featured would have made every pending text change for it unusable, though those fields keep their live values anyway.
+4. "One entry, not thirty" was false for a new project: nothing superseded a proposal that had no project id, even for the same repository.
 
-**Fix applied:** The contract says 401, and `ProposalDisabledIntegrationTest` pins it. The row lock behind "approve once" was checked by deleting it: eight simultaneous approvals of one new project then all succeeded, and the test failed.
+**How it was caught:** The first by reading `SecurityConfig` before writing the controller. The others by the cold review, from the code. No test would have failed on any of them: the frontend spec asserted the ticked box, and the staleness test changed a named and an unnamed field together.
 
-**Takeaway for next time:** A sentence copied from a neighbouring endpoint carries that endpoint's security rule with it. Check the rule before the sentence.
+**Fix applied:** The contract says 401, and `ProposalDisabledIntegrationTest` pins it. The row lock behind "approve once" was checked by deleting it: eight simultaneous approvals of one new project then all succeeded, and the test failed. For the rest: the box starts unticked, the page names the repository whenever approving could expose it, staleness compares only the fields being written, and a proposal for a new project supersedes on source and repository.
+
+**Takeaway for next time:** A sentence copied from a neighbouring endpoint carries that endpoint's security rule with it. Check the rule before the sentence. And read the finished code against each numbered point of the decision record: three of the four were a point the code did not keep, or kept too broadly.
 
 ## 2026-11-25 - Dispatched session: a comparison run only where nothing could differ (#339, PR #341)
 

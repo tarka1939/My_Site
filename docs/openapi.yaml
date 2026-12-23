@@ -773,7 +773,9 @@ paths:
         Whether a project has a tag to be published with is checked when it is approved.
 
         **Replacing.** A new proposal for the same project, or for the About page, from the same
-        `source` marks that source's earlier pending one SUPERSEDED.
+        `source` marks that source's earlier pending one SUPERSEDED. So does one for the same
+        `repoFullName`, when the earlier one was for a new project. Two proposals for new projects
+        that name no repository stay side by side, since nothing says they mean the same one.
 
         **Feature flag.** While `app.proposals.enabled` is false, which is the default, no key is
         valid and every call is a 401.
@@ -875,8 +877,8 @@ paths:
         one transaction. The write goes through the same rules as POST/PUT /projects and PUT /about.
 
         **409, with nothing written,** when the proposal has already been decided or superseded, or
-        when the content it was written against has changed since (`stale` on GET). A change to a
-        GitHub-authoritative field alone does not count. A `repoFullName` another project claims is
+        when a field it writes has changed since it was made (`stale` on GET). A change to any other
+        field does not count, and is kept. A `repoFullName` another project claims is
         also a 409, as on PUT /projects/{id}.
       tags: [Proposals]
       security:
@@ -1960,7 +1962,7 @@ components:
         stale:
           type: boolean
           description: |
-            The target's content changed after the proposal was made, so approving it is refused.
+            A field the proposal names changed after it was made, so approving it is refused.
             Always false once the proposal is decided.
 
     ProposalApproval:

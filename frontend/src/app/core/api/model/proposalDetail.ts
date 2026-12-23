@@ -23,7 +23,7 @@ export interface ProposalDetail {
      */
     published: boolean;
     /**
-     * The target\'s content changed after the proposal was made, so approving it is refused. Always false once the proposal is decided. 
+     * A field the proposal names changed after it was made, so approving it is refused. Always false once the proposal is decided. 
      */
     stale: boolean;
 }

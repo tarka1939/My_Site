@@ -118,7 +118,7 @@ describe('AdminProposalReviewComponent', () => {
     expect(info).toHaveBeenCalledWith('Approved. The change is on the site.');
   });
 
-  it('shows every text field of a new project, and publishes it unless told not to', async () => {
+  it('shows every text field of a new project, and publishes it only when told to', async () => {
     const fixture = await render(
       change({ title: 'New', description: 'd', tags: ['Java'] }, { current: null, published: false }),
     );
@@ -128,15 +128,44 @@ describe('AdminProposalReviewComponent', () => {
       'proposal-tags',
       'proposal-publish',
     ]);
-    expect(host(fixture).querySelector<HTMLInputElement>('#proposal-publish')?.checked).toBe(true);
+    expect(host(fixture).querySelector<HTMLInputElement>('#proposal-publish')?.checked).toBe(false);
 
     await typeInto(fixture, '#proposal-tags', 'Java, , Spring ');
     await clickOn(fixture, '#proposal-publish');
     await approve(fixture);
 
     expect(sent().content.project.tags).toEqual(['Java', 'Spring']);
+    expect(sent().publish).toBe(true);
+    expect(info).toHaveBeenCalledWith('Approved. The change is on the site.');
+  });
+
+  it('keeps a draft a draft when the box is left alone', async () => {
+    const fixture = await render(change({ title: 'New title' }, { published: false }));
+    await approve(fixture);
+
     expect(sent().publish).toBe(false);
     expect(info).toHaveBeenCalledWith('Approved. The project is still a draft.');
+  });
+
+  it("names a draft's repository beside the publish box, though the proposal does not mention it", async () => {
+    const fixture = await render(change({ title: 'New title' }, { published: false }));
+
+    const warning = host(fixture).querySelector('#proposal-repository');
+    expect(warning?.textContent).toContain('tarka1939/Equalizer');
+    expect(
+      host(fixture).querySelector('#proposal-publish')?.getAttribute('aria-describedby'),
+    ).toContain('proposal-repository');
+  });
+
+  it('warns that a live project would show a repository it does not name yet, and only then', async () => {
+    const current = { project: { ...CURRENT, repoFullName: null }, aboutBody: null };
+    const linking = await render(change({ repoFullName: 'tarka1939/secret' }, { current }));
+    expect(host(linking).querySelector('#proposal-repository')?.textContent).toContain(
+      'tarka1939/secret',
+    );
+
+    const already = await render(change({ title: 'New title' }));
+    expect(host(already).querySelector('#proposal-repository')).toBeNull();
   });
 
   it('previews an About page and sends it as the whole body', async () => {
@@ -167,7 +196,7 @@ describe('AdminProposalReviewComponent', () => {
   it('does not offer to approve a stale proposal, and can still reject it', async () => {
     const fixture = await render(change({ title: 'Equalizer 2' }, { stale: true }));
     expect(host(fixture).querySelector('button[type="submit"]')).toBeNull();
-    expect(host(fixture).querySelector('[role="alert"]')?.textContent).toContain('has changed since');
+    expect(host(fixture).querySelector('[role="alert"]')?.textContent).toContain('has been edited since');
 
     // Enter in a text box submits a form with no submit button too.
     host(fixture).querySelector('form')?.dispatchEvent(new Event('submit'));
@@ -221,7 +250,7 @@ describe('AdminProposalReviewComponent', () => {
     await approve(fixture);
 
     expect(getProposal).toHaveBeenCalledTimes(2);
-    expect(text(fixture)).toContain('has changed since');
+    expect(text(fixture)).toContain('has been edited since');
   });
 
   it('says so when the proposal is gone', async () => {

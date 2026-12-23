@@ -231,6 +231,31 @@ class ProposalIntegrationTest {
         assertThat(status(first)).isEqualTo("PENDING");
     }
 
+    @Test
+    void aNewerProposalForTheSameNewRepository_supersedesTheOlder_inAnyCase() {
+        UUID older = submit(newRepository("daily", "someone/daily", "First"));
+        UUID otherRepository = submit(newRepository("daily", "someone/other", "Other"));
+        UUID otherSource = submit(newRepository("person", "someone/daily", "Mine"));
+        UUID newer = submit(newRepository("daily", "Someone/Daily", "Second"));
+
+        assertThat(status(older)).isEqualTo("SUPERSEDED");
+        assertThat(status(otherRepository)).isEqualTo("PENDING");
+        assertThat(status(otherSource)).isEqualTo("PENDING");
+        assertThat(status(newer)).isEqualTo("PENDING");
+    }
+
+    /** Left pending, the older one could only ever fail: its repository is taken. */
+    @Test
+    void onceSyncCreatesTheProject_aNewerProposalStillSupersedesTheOneToAddIt() {
+        UUID older = submit(newRepository("daily", "someone/arrives", "First"));
+        UUID project = projectService.syncFromGithub(new GithubRepositoryMetadata(
+            "someone/arrives", null, "main", false)).projectId();
+
+        submit(change(project, "daily", Map.of("title", "Second")));
+
+        assertThat(status(older)).isEqualTo("SUPERSEDED");
+    }
+
     // ---- The About page ----
 
     @Test
@@ -259,6 +284,35 @@ class ProposalIntegrationTest {
         assertThat(status(id)).isEqualTo("PENDING");
         assertThat(http.asAdmin(HttpMethod.POST, INBOX + "/" + id + "/reject", null).getStatusCode())
             .as("a stale proposal can still be cleared away").isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void editingAFieldTheProposalDoesNotName_keepsBothChanges() {
+        UUID project = createProject("Half", true);
+        UUID id = submit(change(project, "half", Map.of("description", "From the proposal")));
+        http.asAdmin(HttpMethod.PUT, "/api/v1/projects/" + project, Map.of(
+            "title", "Half, renamed", "description", "Description", "tags", List.of("Java"), "featured", true));
+
+        assertThat(http.asAdmin(HttpMethod.GET, INBOX + "/" + id, null).getBody()).containsEntry("stale", false);
+        assertThat(approve(id, false).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(project(project))
+            .containsEntry("title", "Half, renamed")
+            .containsEntry("featured", true)
+            .containsEntry("description", "From the proposal");
+    }
+
+    @Test
+    void anAdminsEditOfAFieldThatChangedSince_isRefusedToo() {
+        UUID project = createProject("Widened", true);
+        UUID id = submit(change(project, "widened", Map.of("description", "From the proposal")));
+        http.asAdmin(HttpMethod.PUT, "/api/v1/projects/" + project,
+            Map.of("title", "Widened, renamed", "description", "Description", "tags", List.of("Java")));
+
+        assertThat(http.asAdmin(HttpMethod.POST, INBOX + "/" + id + "/approve", Map.of("publish", false,
+            "content", Map.of("project", Map.of("title", "Widened", "description", "Edited")))).getStatusCode())
+            .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(project(project)).containsEntry("title", "Widened, renamed");
     }
 
     /** A push moves updated_at and nothing curated, and pushes are when proposals get written. */
@@ -426,6 +480,11 @@ class ProposalIntegrationTest {
 
     private static Map<String, Object> newProject(String source, Map<String, Object> fields) {
         return Map.of("source", source, "reason", "Because", "content", Map.of("project", fields));
+    }
+
+    private static Map<String, Object> newRepository(String source, String repoFullName, String title) {
+        return newProject(source, Map.of(
+            "title", title, "description", "d", "tags", List.of(), "repoFullName", repoFullName));
     }
 
     private static Map<String, Object> about(String source, String body) {

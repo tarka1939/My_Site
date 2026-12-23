@@ -21,8 +21,8 @@
     </p>
   } @else if (detail.stale) {
     <p class="notice" role="alert">
-      The site's text has changed since this was proposed, so it can no longer be approved. Approving it
-      could undo that change. Copy what you need, then reject it.
+      What this would change has been edited since it was proposed, so it can no longer be approved.
+      Approving it could undo that edit. Copy what you need, then reject it.
     </p>
   }
 
@@ -166,12 +166,27 @@
               id="proposal-publish"
               type="checkbox"
               formControlName="publish"
-              aria-describedby="proposal-publish-hint"
+              [attr.aria-describedby]="
+                exposedRepository()
+                  ? 'proposal-publish-hint proposal-repository'
+                  : 'proposal-publish-hint'
+              "
             />
             <label for="proposal-publish">Publish on the site</label>
           </div>
           <p id="proposal-publish-hint" class="now">Unticked, the project is saved as a draft only you can see.</p>
+          @if (exposedRepository(); as repository) {
+            <p id="proposal-repository" class="now">
+              Publishing also puts the repository name {{ repository }} in the public API. If that name is
+              private, leave this unticked.
+            </p>
+          }
         </div>
+      } @else if (exposedRepository(); as repository) {
+        <p id="proposal-repository" class="notice">
+          This project is already public, so approving puts the repository name {{ repository }} in the
+          public API. If that name is private, reject this.
+        </p>
       }
       <div class="actions">
         @if (!detail.stale) {

@@ -68,6 +68,20 @@ public record ProposedProject(
             orElse(repoFullName, current.repoFullName));
     }
 
+    /** This project's values for the fields {@code proposal} names, and null for the rest. */
+    ProposedProject onlyNamedBy(ProposedProject proposal) {
+        return new ProposedProject(
+            proposal.title == null ? null : title,
+            proposal.description == null ? null : description,
+            proposal.links == null ? null : links,
+            proposal.images == null ? null : images,
+            proposal.tags == null ? null : tags,
+            proposal.startedOn == null ? null : startedOn,
+            proposal.completedOn == null ? null : completedOn,
+            proposal.featured == null ? null : featured,
+            proposal.repoFullName == null ? null : repoFullName);
+    }
+
     /** @param published as {@link ProjectWriteRequest#published()}, null for unchanged */
     ProjectWriteRequest toWriteRequest(Boolean published) {
         return new ProjectWriteRequest(

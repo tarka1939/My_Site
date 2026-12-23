@@ -101,7 +101,8 @@ export class AdminProposalReviewComponent {
     description: '',
     tags: '',
     body: '',
-    publish: true,
+    // Never ticked for the admin: publishing is their choice, and a project may be private so far.
+    publish: false,
   });
 
   protected readonly detail = signal<ProposalDetail | null>(null);
@@ -131,6 +132,21 @@ export class AdminProposalReviewComponent {
       now: asLines(detail?.current?.project, field),
       proposed: asLines(detail?.proposed.project, field),
     }));
+  });
+
+  /**
+   * The repository name that approving would put in the public API, or null when there is none or it
+   * is there already. The site never shows the name, and no form or endpoint can clear it.
+   */
+  protected readonly exposedRepository = computed((): string | null => {
+    const detail = this.detail();
+    if (!detail || !this.pending() || detail.stale) {
+      return null;
+    }
+    if (this.changes(detail, 'repoFullName')) {
+      return detail.proposed.project?.repoFullName ?? null;
+    }
+    return detail.published ? null : (detail.current?.project?.repoFullName ?? null);
   });
 
   protected readonly currentTags = computed(() =>
@@ -279,7 +295,7 @@ export class AdminProposalReviewComponent {
             description: project?.description ?? '',
             tags: (project?.tags ?? []).join(', '),
             body: detail.proposed.aboutBody ?? '',
-            publish: true,
+            publish: false,
           });
           this.detail.set(detail);
           this.loading.set(false);

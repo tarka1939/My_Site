@@ -29,7 +29,7 @@ interface ContentProposalRepository extends JpaRepository<ContentProposal, UUID>
     /**
      * Retires what {@code source} still has pending for one target. {@code projectId} is null for
      * the About page, where the target alone identifies it. Not for a proposal to add a project:
-     * see {@code ProposalService.submit}.
+     * see {@link #supersedePendingNewProject}.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
@@ -44,5 +44,25 @@ interface ContentProposalRepository extends JpaRepository<ContentProposal, UUID>
         @Param("source") String source,
         @Param("target") ProposalTarget target,
         @Param("projectId") UUID projectId,
+        @Param("at") Instant at);
+
+    /**
+     * Retires what {@code source} still has pending to add a project for one repository. Matched in
+     * any case, as {@code ProjectService.findIdByRepoFullName} is. Native, because the name is inside
+     * the jsonb column.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+        UPDATE content_proposal
+           SET status = 'SUPERSEDED', decided_at = :at
+         WHERE status = 'PENDING'
+           AND source = :source
+           AND target = 'PROJECT'
+           AND project_id IS NULL
+           AND lower(proposed -> 'project' ->> 'repoFullName') = lower(:repoFullName)
+        """)
+    int supersedePendingNewProject(
+        @Param("source") String source,
+        @Param("repoFullName") String repoFullName,
         @Param("at") Instant at);
 }

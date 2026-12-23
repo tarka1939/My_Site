@@ -207,10 +207,10 @@ Async job record: build this last, on the `@Async` executor provisioned in Phase
 | target | varchar(20), not null | `PROJECT` or `ABOUT`, held by a `CHECK` |
 | project_id | uuid, nullable, FK → Project, `ON DELETE CASCADE` | The project to change. Null for the About page (a `CHECK`), and for a new project until it is approved, when it becomes the project that was created. Mapped as a bare UUID, so the module does not reach into `project`'s entities |
 | status | varchar(20), not null | `PENDING`, `APPROVED`, `REJECTED` or `SUPERSEDED`, held by a `CHECK` |
-| source | varchar(50), not null | Who proposed it, as they named themselves. A newer proposal for the same target from the same source supersedes the pending one |
+| source | varchar(50), not null | Who proposed it, as they named themselves. A newer proposal for the same target from the same source supersedes the pending one. For a new project, the same target means the same `repoFullName` |
 | reason | varchar(500), not null | |
 | proposed | jsonb, not null | `{"project": {...}}` or `{"aboutBody": "..."}`. A project field that is null is left as it is |
-| base | jsonb, nullable | The target's curated content when the proposal was made, in the same shape. Compared with the live content at approval, so a proposal written against text that has since changed is refused. Null for a new project |
+| base | jsonb, nullable | The target's curated content when the proposal was made, in the same shape. At approval, the fields the proposal names are compared with the live ones, so one written against text that has since changed is refused. Null for a new project |
 | created_at | timestamptz, not null default `now()` | |
 | decided_at | timestamptz, nullable | Set exactly when the status is not `PENDING` (a `CHECK`) |
 
