@@ -57,7 +57,7 @@
       "startedOn": "2026-11-01",
       "completedOn": null,
       "description": [
-        "A route planner for cyclists and pedestrians in Gdansk, built on real OpenStreetMap data. Click two points on the map and it finds the way, then shows how much of the network it had to search.",
+        "A route planner for cyclists and pedestrians in Gdańsk, built on real OpenStreetMap data. Click two points on the map and it finds the way, then shows how much of the network it had to search.",
         "Finding a route means searching a graph of more than 160,000 junctions while someone waits. I wrote Dijkstra, A* and bidirectional A* from scratch to see what makes that fast, and you can switch between them on the map.",
         "The backend is Java 21 and Spring Boot. It imports the map into a Neo4j graph database, loads the network into memory and serves routes as GeoJSON through a documented REST API. The frontend is Angular, in Polish and English.",
         "A repeatable benchmark runs the same queries through two established engines, Neo4j Graph Data Science and GraphHopper. On bike routes of 8 to 15 km, my A* had a median search time of 15.9 ms, against 28.5 ms for my Dijkstra and 39.7 ms for the one in Neo4j. GraphHopper took 90 ms in its flexible mode and 2.9 ms with a precomputed index, which shows what preparing the graph in advance is worth."

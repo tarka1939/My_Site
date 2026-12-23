@@ -39,7 +39,7 @@ What I took away from it is mostly about verification: that a passing test is no
 ## Selected projects
 
 - **[System Equalizer](/projects/cb318702-c0b0-4d6e-a255-05fd6454f699)** (C++, C#, Python) - my engineering thesis: a system-wide equalizer for Windows and Linux that measures a speaker in its room, generates a correction and checks the result. Two passes cut the deviation from a flat response from 4.39 to 0.84 dB RMS above 100 Hz.
-- **[Kartografia](https://github.com/tarka1939/Kartografia)** (Java, Spring Boot, Angular, Neo4j) - a bike and foot route planner for Gdansk on OpenStreetMap data, with my own Dijkstra, A* and bidirectional A* benchmarked against Neo4j GDS and GraphHopper.
+- **[Kartografia](https://github.com/tarka1939/Kartografia)** (Java, Spring Boot, Angular, Neo4j) - a bike and foot route planner for Gdańsk on OpenStreetMap data, with my own Dijkstra, A* and bidirectional A* benchmarked against Neo4j GDS and GraphHopper.
 - **[gnss-spp](https://github.com/tarka1939/gnss-spp)** (C++20) - computes a GPS receiver's position from raw satellite measurements. Over a full day of data its horizontal error was 0.92 m RMS, against 0.95 m for the established tool RTKLIB.
 
 Everything else is in the [project list](/projects).

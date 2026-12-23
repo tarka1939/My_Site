@@ -240,9 +240,8 @@ against the contract as it stands: bare URL strings.
 
 When it does land, the change here is mechanical rather than a rewrite:
 
-- `projects.json` - a handful of URLs, two of them on System Equalizer; most entries have
-  `"images": []`. Each becomes an object with an `alt`
-  string. The alt text itself is **new copy that has to be written and approved**, which is the
+- `projects.json` - one URL on most entries and two on System Equalizer; only VCMI Gameplay Features
+  still has `"images": []`. Each URL becomes an object with an `alt` string. The alt text itself is **new copy that has to be written and approved**, which is the
   real cost, not the format change.
 - `seed.mjs` - one validation branch, the block commented `images` in `validate()`. Nothing else
   reads `images`; it is passed through by the field allowlist untouched.
