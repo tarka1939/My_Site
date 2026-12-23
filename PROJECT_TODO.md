@@ -266,6 +266,12 @@ These are the four "give the backend a real job" candidates from earlier. Build 
 - [ ] Return results via polling or WebSocket rather than a single blocking request - nontrivial audio analysis won't reliably fit inside a normal HTTP timeout window
 - [ ] Tests: reuse the numerical-tolerance validation approach from your standalone DSP project if you're building both
 
+**7e-7g. Site publishing** - chosen by the owner on 2026-12-22, all three, one at a time. The ADR is in `docs/DECISIONS.md`, 2026-12-22.
+- [x] 7e. Review inbox (#356): `proposal` package with a submit-only key, an admin list and review page, and a GitHub repository field on the project form. Behind `PROPOSALS_ENABLED`, off by default
+- [ ] **The owner, after the release carrying #356:** set `PROPOSALS_ENABLED=true` and a `PROPOSALS_SUBMISSION_KEY` on the server (`docs/DEPLOYMENT.md`), and fill in the GitHub repository of each live project. Without the second, a proposal or a push for one of those repositories starts a second project
+- [ ] 7f. Curator agent: writes proposals when a synced repository changes. Needs GitHub sync switched on and an Anthropic API key, which the owner creates
+- [ ] 7g. Guest helper: answers visitors from published content only, with a daily cap. Changes what the privacy page has to say, and needs its own decision record first
+
 ## Phase 8 - Polishing and cleaning (added 2026-08-26)
 
 Opened as the home for work that is neither a new feature nor a bug in something shipped: the hardening Phases 1-3 deferred on purpose, and the visual design the site never had. Not sequenced as a whole - the visual work and the hardening are independent of each other, and each item ships on its own PR; the one ordering that matters is noted where it applies. Milestone `Phase 8` is number `10`; as everywhere else here, the milestone number does not match the phase number.

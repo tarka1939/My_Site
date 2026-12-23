@@ -202,6 +202,7 @@ describe('AdminProjectsListComponent', () => {
     expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
       ['+ New project', '/admin/projects/new'],
       ['Edit the About page', '/admin/about'],
+      ['Review proposals', '/admin/proposals'],
       ['View messages', '/admin/messages'],
       ['View analytics', '/admin/analytics'],
     ]);
@@ -393,7 +394,7 @@ describe('AdminProjectsListComponent', () => {
           { field: 'links[0].url', message: 'must not be blank' },
           { field: 'images[0]', message: 'size must be between 0 and 500' },
           // A key with no label on the form: the message goes out alone rather than with the key.
-          { field: 'repoFullName', message: 'size must be between 0 and 255' },
+          { field: 'someNewField', message: 'size must be between 0 and 255' },
         ]),
       ),
     );
@@ -410,7 +411,7 @@ describe('AdminProjectsListComponent', () => {
         'size must be between 0 and 255.',
     );
     // The sentence above has no key in it; this covers the rest of the banner, the link included.
-    for (const key of ['tags:', 'links[0]', 'images[0]', 'repoFullName']) {
+    for (const key of ['tags:', 'links[0]', 'images[0]', 'someNewField']) {
       expect(text).not.toContain(key);
     }
   });

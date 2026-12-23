@@ -678,6 +678,7 @@ describe.each([
   // side, still one block in the stack.
   { list: 'admin-projects-list', issue: '#312', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
   { list: 'admin-messages-list', issue: '#339', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
+  { list: 'admin-proposals-list', issue: '#356', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
   // The analytics tables name their rows with a th, which stacks with the cells.
   { list: 'admin-analytics', issue: '#349', stacks: 'table, tbody, tr, th, td', flex: ['td.num'] },
 ])('the $list on a phone ($issue)', ({ list, stacks, flex }) => {

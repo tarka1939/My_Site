@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -181,6 +182,16 @@ public class ProjectService {
             byId.put(project.getId(), new ProjectTitleAndLinks(project.getId(), project.getTitle(), project.getLinks()));
         }
         return byId;
+    }
+
+    /**
+     * Which project tracks this repository, drafts included, or empty. For the proposal module
+     * (#356), so a proposal that names only a repository lands on the project GitHub sync already
+     * made for it instead of asking for a second one. Matched as a webhook delivery is.
+     */
+    @Transactional(readOnly = true)
+    public Optional<UUID> findIdByRepoFullName(String repoFullName) {
+        return projectRepository.findByRepoFullNameIgnoreCase(repoFullName).map(Project::getId);
     }
 
     private static boolean hasTagFilter(List<String> tagNames) {

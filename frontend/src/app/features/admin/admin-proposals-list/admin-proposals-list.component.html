@@ -1,0 +1,98 @@
+<a routerLink="/admin/projects">&larr; Back to projects</a>
+
+<h1>Proposals</h1>
+
+@let current = state();
+@if (current.kind === 'off') {
+  <p>
+    The review inbox is turned off on the server. To turn it on, set
+    <code>PROPOSALS_ENABLED=true</code> and <code>PROPOSALS_SUBMISSION_KEY</code> in the backend's
+    environment and restart it.
+  </p>
+} @else {
+  <p>Changes suggested for the site. Nothing changes until you approve it.</p>
+  <p class="filter">
+    <input
+      id="show-decided"
+      type="checkbox"
+      [checked]="showDecided()"
+      (change)="toggleDecided(decided.checked)"
+      #decided
+    />
+    <label for="show-decided">Show decided proposals too</label>
+  </p>
+
+  @if (current.kind === 'loading') {
+    <p role="status">Loading&hellip;</p>
+  } @else if (current.kind === 'failed') {
+    <p class="failure" role="alert">Could not load the proposals. {{ current.message }}</p>
+  } @else if (current.response.content.length === 0) {
+    <p>{{ showDecided() ? 'No proposals yet.' : 'Nothing is waiting for you.' }}</p>
+  } @else {
+    <!-- The roles restate what the elements already are, because the phone layout sets `display` on
+         them. See admin-projects-list.component.html (#312). -->
+    <table role="table">
+      <caption class="visually-hidden">Proposals</caption>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">{{ column.change }}</th>
+          <th role="columnheader" scope="col">{{ column.source }}</th>
+          <th role="columnheader" scope="col">{{ column.received }}</th>
+          <th role="columnheader" scope="col">{{ column.status }}</th>
+          <th role="columnheader" scope="col"><span class="visually-hidden">{{ column.actions }}</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        @for (proposal of current.response.content; track proposal.id) {
+          <tr role="row">
+            <td role="cell">
+              {{ proposal.targetTitle }}
+              <span class="reason">{{ proposal.reason }}</span>
+            </td>
+            <td role="cell" class="labelled">
+              <span class="cell-label" aria-hidden="true" [attr.data-label]="column.source"></span>
+              {{ proposal.source }}
+            </td>
+            <td role="cell" class="labelled">
+              <span class="cell-label" aria-hidden="true" [attr.data-label]="column.received"></span>
+              <time [attr.datetime]="proposal.createdAt">{{ proposal.createdAt | date: 'medium' }}</time>
+            </td>
+            <td role="cell" class="labelled">
+              <span class="cell-label" aria-hidden="true" [attr.data-label]="column.status"></span>
+              {{ statusLabels[proposal.status] }}
+            </td>
+            <td role="cell">
+              <a
+                [routerLink]="['/admin/proposals', proposal.id]"
+                [attr.aria-label]="
+                  (proposal.status === 'PENDING' ? 'Review' : 'View') + ' the change to ' + proposal.targetTitle
+                "
+                >{{ proposal.status === 'PENDING' ? 'Review' : 'View' }}</a
+              >
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (current.response.totalPages > 1) {
+      <nav class="pagination" aria-label="Proposal pages">
+        <button
+          type="button"
+          (click)="goToPage(current.response.page - 1)"
+          [disabled]="current.response.page === 0"
+        >
+          Previous
+        </button>
+        <span>Page {{ current.response.page + 1 }} of {{ current.response.totalPages }}</span>
+        <button
+          type="button"
+          (click)="goToPage(current.response.page + 1)"
+          [disabled]="current.response.page + 1 >= current.response.totalPages"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  }
+}

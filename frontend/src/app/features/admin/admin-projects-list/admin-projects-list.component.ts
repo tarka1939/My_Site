@@ -271,8 +271,7 @@ export class AdminProjectsListComponent {
     }
     // Each reason names its field the way the form labels it (#308), since the link below
     // goes there: "Tags", or "Link 1's URL" for `links[0].url`. A key nothing maps gets the
-    // message alone, since a wire key is a word the admin never chose. The one such key the
-    // API has, `repoFullName`, is never in this PUT, so no rejection here can name it.
+    // message alone, since a wire key is a word the admin never chose.
     const reasons = fieldErrors
       .map(({ field, message }) => {
         const name = projectFieldName(field);

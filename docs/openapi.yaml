@@ -6,9 +6,9 @@ info:
 
     Scope: Phase 1-3 core endpoints, plus each Phase 7 extension endpoint as its sub-phase
     actually starts (see PROJECT_TODO.md). Phase 7a's GitHub webhook receiver and Phase 7c's
-    analytics are in; the agent log and DSP demo endpoints are still out -- those entities remain marked
-    draft/unconfirmed in docs/DATA_MODEL.md and get their own OpenAPI additions when their
-    sub-phase begins.
+    analytics are in, and so is Phase 7e's review inbox; the agent log and DSP demo endpoints are
+    still out -- those entities remain marked draft/unconfirmed in docs/DATA_MODEL.md and get
+    their own OpenAPI additions when their sub-phase begins.
 
     Conventions:
     - All endpoints are namespaced under /api/v1.
@@ -17,6 +17,8 @@ info:
       signature over the raw request body rather than by a bearer token. It is documented here
       because this file is the record of every HTTP endpoint the backend serves, not only the
       subset the SPA calls -- see that operation's description for the reasoning.
+    - POST /proposals is not called by the frontend either. It takes its own submit-only key in
+      X-Proposal-Key, and what it files changes nothing until the admin approves it.
     - POST /analytics/page-views and POST /analytics/link-clicks are public and take no token.
       The site calls them as visitors use it, and every well-formed event is answered 204,
       whether it was counted or not. See their descriptions.
@@ -64,6 +66,11 @@ tags:
       The site's own visitor counts (Phase 7c): two public event endpoints that the site's pages
       call, and an admin summary. Off unless `app.analytics.enabled` is true. The privacy design
       is the 2026-10-18 analytics ADR in docs/DECISIONS.md.
+  - name: Proposals
+    description: |
+      The content review inbox (Phase 7e, #356): one submit-only operation, and the admin's list,
+      review, approve and reject. Off unless `app.proposals.enabled` is true. The design is the
+      2026-12-22 ADR in docs/DECISIONS.md.
   - name: Webhooks
     description: |
       Inbound deliveries from third-party systems. Not called by this API's frontend, and not
@@ -740,6 +747,188 @@ paths:
         '404':
           $ref: '#/components/responses/AnalyticsDisabled'
 
+  /proposals:
+    post:
+      operationId: submitProposal
+      summary: Propose a content change (submit-only key)
+      description: |
+        Files a change to one project or to the About page in the admin's review inbox (Phase 7e,
+        #356). **Nothing on the site changes** until the admin approves it.
+
+        Not called by this API's frontend, and not bearer-authenticated: the caller sends the
+        submit-only key in `X-Proposal-Key`. The key opens this one operation. It cannot read a
+        proposal back, and it cannot approve, edit or delete anything. An admin's bearer token
+        does not open this operation. The key is checked before the body is read.
+
+        **Which project.** `projectId` names it. Without `projectId`, a `project.repoFullName` that
+        an existing project already tracks names that project, drafts included, so a caller can
+        write text for a draft GitHub sync created without being able to list drafts. Otherwise the
+        proposal is for a new project.
+
+        **What it may leave out.** Fields missing from `project` are left as they are. The result of
+        applying the proposal has to be a valid ProjectWriteRequest, and is checked as one here, so
+        a new project needs a title, a description and `tags`. The errors carry that schema's field
+        names (`title`, `links[0].url`), with no `content.project.` prefix, and `body` for the
+        About page. A proposal that would change nothing is a 400 on `content`.
+        Whether a project has a tag to be published with is checked when it is approved.
+
+        **Replacing.** A new proposal for the same project, or for the About page, from the same
+        `source` marks that source's earlier pending one SUPERSEDED. So does one for the same
+        `repoFullName`, when the earlier one was for a new project. Two proposals for new projects
+        that name no repository stay side by side, since nothing says they mean the same one.
+
+        **Feature flag.** While `app.proposals.enabled` is false, which is the default, no key is
+        valid and every call is a 401.
+      tags: [Proposals]
+      security:
+        - proposalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalSubmission'
+      responses:
+        '201':
+          description: Filed for review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProposalReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: |
+            Missing or wrong `X-Proposal-Key`, or the inbox is turned off. No body. The
+            `WWW-Authenticate` header still says `Bearer`, which is the API's one challenge.
+        '403':
+          description: A valid bearer token was sent, but no valid `X-Proposal-Key`. No body.
+        '404':
+          description: No project has the given `projectId`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '429':
+          description: More than 60 proposals in the last hour, counted across all callers
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /admin/proposals:
+    get:
+      operationId: listProposals
+      summary: List proposals, newest first (admin)
+      description: 404 while `app.proposals.enabled` is false.
+      tags: [Proposals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: status
+          in: query
+          description: Only proposals with this status. All of them when omitted.
+          required: false
+          schema:
+            $ref: '#/components/schemas/ProposalStatus'
+      responses:
+        '200':
+          description: Paginated list of proposals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProposalPageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ProposalsDisabled'
+
+  /admin/proposals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ProposalId'
+    get:
+      operationId: getProposal
+      summary: One proposal beside the content it would change (admin)
+      tags: [Proposals]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProposalDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/proposals/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ProposalId'
+    post:
+      operationId: approveProposal
+      summary: Apply a proposal to the site (admin)
+      description: |
+        Writes the proposal, with the admin's edits if any, and marks it APPROVED. Both happen in
+        one transaction. The write goes through the same rules as POST/PUT /projects and PUT /about.
+
+        **409, with nothing written,** when the proposal has already been decided or superseded, or
+        when a field it writes has changed since it was made (`stale` on GET). A change to any other
+        field does not count, and is kept. A `repoFullName` another project claims is
+        also a 409, as on PUT /projects/{id}.
+      tags: [Proposals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalApproval'
+      responses:
+        '200':
+          description: Applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/proposals/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ProposalId'
+    post:
+      operationId: rejectProposal
+      summary: Turn a proposal down (admin)
+      description: Marks it REJECTED and changes nothing else. 409 when it is no longer pending.
+      tags: [Proposals]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /webhooks/github:
     post:
       operationId: receiveGithubWebhook
@@ -885,6 +1074,12 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+    proposalKey:
+      type: apiKey
+      in: header
+      name: X-Proposal-Key
+      description: The submit-only key for POST /proposals. It opens nothing else.
+
   parameters:
     PageParam:
       name: page
@@ -905,6 +1100,14 @@ components:
         minimum: 1
         maximum: 100
         default: 20
+
+    ProposalId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
 
   responses:
     NotFound:
@@ -938,7 +1141,9 @@ components:
           schema:
             $ref: '#/components/schemas/ValidationProblemDetail'
     Conflict:
-      description: The request collides with another resource -- currently only a repoFullName another project already claims
+      description: |
+        The request collides with the state of a resource: a repoFullName another project already
+        claims, or a proposal that is already decided or out of date
       content:
         application/problem+json:
           schema:
@@ -951,6 +1156,13 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     AnalyticsDisabled:
       description: Analytics is turned off (`app.analytics.enabled` is false), so this path is not mapped.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    ProposalsDisabled:
+      description: The review inbox is turned off (`app.proposals.enabled` is false), so this path is not mapped.
       content:
         application/problem+json:
           schema:
@@ -1592,6 +1804,194 @@ components:
             `duplicate` -- this delivery id already existed; nothing was stored and no event was
             published. Both are 202, because from GitHub's side both mean "received, stop retrying".
           example: recorded
+
+    ProposalStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED, SUPERSEDED]
+
+    ProposalTarget:
+      type: string
+      enum: [PROJECT, ABOUT]
+
+    ProposedProject:
+      type: object
+      description: |
+        The curated fields of a project, each optional. Null or missing means "leave it as it is",
+        so a proposal cannot clear a date or unlink a repository. It has no `published` on purpose:
+        whether a project is live is the admin's choice when approving.
+
+        The limits are ProjectWriteRequest's, and are checked against the project the proposal
+        would produce.
+      properties:
+        title:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+          description: Markdown, with the subset Project.description supports.
+        links:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/Link'
+        images:
+          type: array
+          nullable: true
+          items:
+            type: string
+        tags:
+          type: array
+          nullable: true
+          items:
+            type: string
+        startedOn:
+          type: string
+          format: date
+          nullable: true
+        completedOn:
+          type: string
+          format: date
+          nullable: true
+        featured:
+          type: boolean
+          nullable: true
+        repoFullName:
+          type: string
+          nullable: true
+          example: tarka1939/Equalizer
+
+    ProposalContent:
+      type: object
+      description: Exactly one of the two is set, matching the proposal's `target`.
+      properties:
+        project:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ProposedProject'
+        aboutBody:
+          type: string
+          nullable: true
+          description: The whole About page as Markdown. An empty string clears the page.
+
+    ProposalSubmission:
+      type: object
+      required: [source, reason, content]
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Who is proposing, as the inbox shows it.
+          example: claude-project
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why, in a line. The admin reads it first.
+        projectId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The project to change. Not allowed with `content.aboutBody`.
+        content:
+          $ref: '#/components/schemas/ProposalContent'
+
+    ProposalReceipt:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ProposalStatus'
+
+    Proposal:
+      type: object
+      required: [id, target, targetTitle, projectId, status, source, reason, createdAt, decidedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        target:
+          $ref: '#/components/schemas/ProposalTarget'
+        targetTitle:
+          type: string
+          description: |
+            What to call it in a list: the project's title when the proposal was made, the proposed
+            title for a new project, or "About page".
+        projectId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            The project it changes. Null for the About page, and for a new project until it is
+            approved.
+        status:
+          $ref: '#/components/schemas/ProposalStatus'
+        source:
+          type: string
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it stopped being pending, whichever way that happened.
+
+    ProposalDetail:
+      type: object
+      required: [proposal, proposed, current, published, stale]
+      properties:
+        proposal:
+          $ref: '#/components/schemas/Proposal'
+        proposed:
+          $ref: '#/components/schemas/ProposalContent'
+        current:
+          nullable: true
+          description: The target's content now, every field filled in. Null for a new project.
+          allOf:
+            - $ref: '#/components/schemas/ProposalContent'
+        published:
+          type: boolean
+          description: Whether the target is on the public site now. Always true for the About page.
+        stale:
+          type: boolean
+          description: |
+            A field the proposal names changed after it was made, so approving it is refused.
+            Always false once the proposal is decided.
+
+    ProposalApproval:
+      type: object
+      required: [publish]
+      properties:
+        content:
+          nullable: true
+          description: |
+            The content to apply instead of what was proposed, when the admin edited it. Replaces
+            the proposed content whole, so a field left out here is left as it is on the site.
+          allOf:
+            - $ref: '#/components/schemas/ProposalContent'
+        publish:
+          type: boolean
+          description: |
+            Put the project on the public site. False leaves a project as public or as private as it
+            is, and creates a new one as a draft. Ignored for the About page.
+
+    ProposalPageResponse:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items:
+                $ref: '#/components/schemas/Proposal'
 
     ProblemDetail:
       type: object

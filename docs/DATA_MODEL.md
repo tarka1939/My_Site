@@ -108,7 +108,7 @@ _Added 2026-07-24 - see `docs/DECISIONS.md` → Password reset flow ADR. Support
 
 ## Phase 7 extension entities
 
-**These are inferred from the Phase 7 feature descriptions in `PROJECT_TODO.md` - the TODO does not specify exact fields. Treat every table below as a draft to confirm or rewrite before implementing, not a settled schema.** GithubSyncRecord and AnalyticsEvent are no longer drafts - see below.
+**These are inferred from the Phase 7 feature descriptions in `PROJECT_TODO.md` - the TODO does not specify exact fields. Treat every table below as a draft to confirm or rewrite before implementing, not a settled schema.** GithubSyncRecord, AnalyticsEvent and ContentProposal are no longer drafts - see below.
 
 ### GithubSyncRecord (7a - GitHub webhook auto-sync)
 
@@ -195,6 +195,29 @@ Async job record: build this last, on the `@Async` executor provisioned in Phase
 | created_at | timestamptz, not null default `now()` | |
 | completed_at | timestamptz, nullable | |
 
+### ContentProposal (7e - review inbox)
+
+**Decided 2026-12-22** (Phase 7e ADR in `docs/DECISIONS.md`, #356), built in `V13__content_proposal.sql`. A suggested change to one project or to the About page. A row changes nothing by existing: approving it is what writes to `project` or `about_page`, through the same services the admin forms use.
+
+#### `content_proposal`
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid, PK | |
+| target | varchar(20), not null | `PROJECT` or `ABOUT`, held by a `CHECK` |
+| project_id | uuid, nullable, FK → Project, `ON DELETE CASCADE` | The project to change. Null for the About page (a `CHECK`), and for a new project until it is approved, when it becomes the project that was created. Mapped as a bare UUID, so the module does not reach into `project`'s entities |
+| status | varchar(20), not null | `PENDING`, `APPROVED`, `REJECTED` or `SUPERSEDED`, held by a `CHECK` |
+| source | varchar(50), not null | Who proposed it, as they named themselves. A newer proposal for the same target from the same source supersedes the pending one. For a new project, the same target means the same `repoFullName` |
+| reason | varchar(500), not null | |
+| proposed | jsonb, not null | `{"project": {...}}` or `{"aboutBody": "..."}`. A project field that is null is left as it is |
+| base | jsonb, nullable | The target's curated content when the proposal was made, in the same shape. At approval, the fields the proposal names are compared with the live ones, so one written against text that has since changed is refused. Null for a new project |
+| created_at | timestamptz, not null default `now()` | |
+| decided_at | timestamptz, nullable | Set exactly when the status is not `PENDING` (a `CHECK`) |
+
+Indexes: `(status, created_at DESC)` and `(created_at DESC)` for the inbox with and without a status, and `(project_id)` for the cascade.
+
+No retention job: decided proposals are kept as the record of what was suggested.
+
 ---
 
 ## ER diagram
@@ -250,11 +273,24 @@ erDiagram
     }
 ```
 
-Phase 7 entities relate back to `PROJECT` as follows. `GITHUB_SYNC_RECORD` is built (Phase 7a) and shown as implemented - note it has **no** `PROJECT` relationship: #54 matched a delivery to its project by `repo_full_name` instead of a key. `ANALYTICS_EVENT` is decided (Phase 7c), and its line to `PROJECT` is dotted because it is an id with no foreign key. The rest are still speculative - see the caveat above each table - and are not implemented until their sub-phase starts:
+Phase 7 entities relate back to `PROJECT` as follows. `GITHUB_SYNC_RECORD` is built (Phase 7a) and shown as implemented - note it has **no** `PROJECT` relationship: #54 matched a delivery to its project by `repo_full_name` instead of a key. `ANALYTICS_EVENT` is decided (Phase 7c), and its line to `PROJECT` is dotted because it is an id with no foreign key. `CONTENT_PROPOSAL` is built (Phase 7e). The rest are still speculative - see the caveat above each table - and are not implemented until their sub-phase starts:
 
 ```mermaid
 erDiagram
     PROJECT |o..o{ ANALYTICS_EVENT : "project_id, no FK"
+    PROJECT |o--o{ CONTENT_PROPOSAL : "project_id, nullable"
+    CONTENT_PROPOSAL {
+        uuid id PK
+        string target
+        uuid project_id FK "nullable"
+        string status
+        string source
+        string reason
+        jsonb proposed
+        jsonb base "nullable"
+        timestamptz created_at
+        timestamptz decided_at "nullable"
+    }
     GITHUB_SYNC_RECORD {
         uuid id PK
         string github_delivery_id UK
@@ -307,4 +343,5 @@ erDiagram
   rollback restarts already ignores the column. `V10` left the old hashes behind as dead row
   versions, which this does not touch, so the release is followed by one manual `VACUUM FULL`
   (`docs/DEPLOYMENT.md`, section 7a).
+- `V13__content_proposal.sql` (#356) - creates `content_proposal` (see ContentProposal above). Additive; touches nothing existing.
 - Record schema changes here as they land, or link to migration files directly.
