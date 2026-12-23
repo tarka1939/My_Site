@@ -42,10 +42,6 @@ td {
   background: var(--color-surface-muted);
 }
 
-.status--live {
-  color: var(--color-text-muted);
-}
-
 .actions {
   display: flex;
   gap: 0.75rem;
@@ -70,14 +66,24 @@ td {
 
 // Stands where the publish toggle would (#148), so it takes that control's size rather than the
 // body size of the Edit link beside it. The link colour is the global accent.
-.publish-blocked {
+.publish-blocked,
+.featured-hint {
   font-size: var(--text-sm);
 }
 
-// "No tags" in an otherwise-filled column: a statement about the row, not data, so it is muted --
-// 5.99:1 light / 5.91:1 dark on the page ground, per the token's note in styles.scss.
-.no-tags {
+// "Live", the Featured hint, and "No tags" in an otherwise-filled column: a statement about the row,
+// not data. 5.99:1 light / 5.91:1 dark on the page ground, per the token's note in styles.scss.
+.muted {
   color: var(--color-text-muted);
+}
+
+// Native, at the size of the project form's checkbox. The margin makes the space around it, so a
+// neighbouring row's box is never closer than a 24px target (WCAG 2.5.8).
+.featured-toggle {
+  width: 1rem;
+  height: 1rem;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+  accent-color: var(--color-accent);
 }
 
 .actions .delete {
@@ -87,7 +93,8 @@ td {
   padding: 0;
 }
 
-.actions button:disabled {
+.actions button:disabled,
+[aria-disabled] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -115,7 +122,7 @@ td {
 }
 
 // Phones (#312): one stacked block per project, in the table's order (title and repository,
-// status, tags, actions), below the width at which the four columns stop fitting inside main's
+// status, tags, featured, actions), below the width at which the columns stop fitting inside main's
 // 1rem gutters. At 426px the table was 421px wide and its Actions column was clipped.
 //
 // 40rem, worked out from the columns rather than a device list. Two of them have a width the data
@@ -126,7 +133,9 @@ td {
 // word: a word of a title, a stretch of repository name, a tag. #312's 421px table would have
 // left them 124px beside the same 230 and 67. 40rem leaves them 311px, more than twice that, so
 // a longer word than today's still fits rather than reopening #312 just above the breakpoint.
-// The pixel widths are estimates from the shipped fonts' advance widths (the toggle and badge at
+// The Featured column (#358) came later and takes 83px of that, measured in Chrome. The 228px left is
+// still close to twice what #312's table had, and nothing overflows at 660px.
+// The other pixel widths are estimates from the shipped fonts' advance widths (the toggle and badge at
 // their 14px), not measurements in a browser.
 //
 // Above the breakpoint none of this applies, and the table is exactly what it was.
