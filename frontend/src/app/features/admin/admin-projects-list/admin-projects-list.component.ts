@@ -91,6 +91,14 @@ function flagChange(
   };
 }
 
+function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set(ids).add(id);
+}
+
+function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set([...ids].filter((other) => other !== id));
+}
+
 @Component({
   selector: 'app-admin-projects-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,11 +118,12 @@ export class AdminProjectsListComponent {
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly deletingId = signal<string | null>(null);
-  protected readonly publishingId = signal<string | null>(null);
   /**
-   * The projects whose Featured tick is being saved. A set rather than one id, because ticking
-   * several rows in a row is the ordinary use, and one row's answer must not end another's wait.
+   * The projects being published or unpublished, and those whose Featured tick is being saved. Sets
+   * rather than one id each, because pressing several rows in a row is ordinary use: a second row
+   * must not make the page forget the first, nor one row's answer end another's wait.
    */
+  protected readonly publishingIds = signal<ReadonlySet<string>>(new Set());
   protected readonly featuringIds = signal<ReadonlySet<string>>(new Set());
   /**
    * Set when a publish, an unpublish or a Featured tick was rejected with *field* errors, which is the one failure nobody
@@ -174,13 +183,13 @@ export class AdminProjectsListComponent {
       toggle !== undefined && this.document.activeElement === toggle ? toggle : null;
 
     this.publishError.set(null);
-    this.publishingId.set(project.id);
+    this.publishingIds.update((ids) => withId(ids, project.id));
 
     this.projectsApi
       .updateProject({ id: project.id, projectWriteRequest: flagChange(project, { published }) })
       // finalize(), not a set() in each handler: a stream that completed without emitting or
       // erroring would leave this row's button disabled for good with nothing said about why.
-      .pipe(finalize(() => this.publishingId.set(null)))
+      .pipe(finalize(() => this.publishingIds.update((ids) => withoutId(ids, project.id))))
       .subscribe({
         // The response is the project as stored, so the row is replaced with it rather than patched
         // with what was asked for -- what is on screen then describes what the server did. No
@@ -216,13 +225,13 @@ export class AdminProjectsListComponent {
 
     const featured = box.checked;
     this.publishError.set(null);
-    this.featuringIds.update((ids) => new Set(ids).add(project.id));
+    this.featuringIds.update((ids) => withId(ids, project.id));
 
     this.projectsApi
       .updateProject({ id: project.id, projectWriteRequest: flagChange(project, { featured }) })
       .pipe(
         finalize(() => {
-          this.featuringIds.update((ids) => new Set([...ids].filter((id) => id !== project.id)));
+          this.featuringIds.update((ids) => withoutId(ids, project.id));
           // The browser flipped the box, not the binding. After a refusal the row has not changed,
           // so the binding has nothing to repaint and the box would go on showing a tick that was
           // never stored.
@@ -242,7 +251,7 @@ export class AdminProjectsListComponent {
    * project, so a second one waits for the first.
    */
   protected isSaving(project: Project): boolean {
-    return this.publishingId() === project.id || this.featuringIds().has(project.id);
+    return this.publishingIds().has(project.id) || this.featuringIds().has(project.id);
   }
 
   private replaceRow(updated: Project): void {
@@ -281,12 +290,12 @@ export class AdminProjectsListComponent {
    * The verb on this project's publish button, and -- joined with the title -- its accessible name.
    *
    * One source for both, so the visible label can never drift out of the accessible one (WCAG
-   * 2.5.3). It reads publishingId(), so the row repaints when a request starts and finishes;
+   * 2.5.3). It reads publishingIds(), so the row repaints when a request starts and finishes;
    * `project.published` is still the pre-request value while one is in flight, which is what makes
    * "Publishing..." the right word for a draft rather than "Unpublishing...".
    */
   protected publishAction(project: Project): string {
-    if (this.publishingId() === project.id) {
+    if (this.publishingIds().has(project.id)) {
       return project.published ? 'Unpublishing…' : 'Publishing…';
     }
     return project.published ? 'Unpublish' : 'Publish';

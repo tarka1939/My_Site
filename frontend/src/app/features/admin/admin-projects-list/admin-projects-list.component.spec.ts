@@ -551,6 +551,28 @@ describe('AdminProjectsListComponent', () => {
       expect(publishButton(fixture, 'Equalizer').disabled).toBe(false);
     });
 
+    it('still refuses it once another project is being published too', async () => {
+      // Each row waits for its own answer. A single "publishing" id would forget the first row here.
+      const first = new Subject<Project>();
+      const second = new Subject<Project>();
+      updateProject.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      const fixture = await renderComponent(AdminProjectsListComponent);
+
+      await clickPublish(fixture, 'Equalizer');
+      await clickPublish(fixture, 'Reverb');
+      await clickFeatured(fixture, 'Equalizer');
+
+      expect(updateProject).toHaveBeenCalledTimes(2);
+      expect(publishButton(fixture, 'Equalizer').disabled).toBe(true);
+
+      // And the first answer must not end the second row's wait.
+      first.next({ ...DRAFT, published: true });
+      first.complete();
+      await fixture.whenStable();
+      expect(publishButton(fixture, 'Equalizer').disabled).toBe(false);
+      expect(publishButton(fixture, 'Reverb').disabled).toBe(true);
+    });
+
     it('refuses a tick while the same project is being published', async () => {
       updateProject.mockReturnValue(new Subject<Project>());
       const fixture = await renderComponent(AdminProjectsListComponent);
