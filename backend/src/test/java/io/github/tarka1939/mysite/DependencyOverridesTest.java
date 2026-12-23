@@ -86,7 +86,8 @@ class DependencyOverridesTest {
 
     /**
      * Each {@code <version>} element, named by what it versions. Besides the project's own and the
-     * parent's, the one expected is the Spring Modulith BOM's, which Spring Boot does not manage.
+     * parent's, the two expected are the Spring Modulith BOM's and the Anthropic SDK's (#360),
+     * neither of which Spring Boot manages.
      */
     @Test
     void pomPinsNoVersionOutsideItsProperties_soNoOverrideHidesFromThisList() {
@@ -104,7 +105,8 @@ class DependencyOverridesTest {
             .containsExactlyInAnyOrder(
                 "project mysite-backend",
                 "parent spring-boot-starter-parent",
-                "dependency spring-modulith-bom");
+                "dependency spring-modulith-bom",
+                "dependency anthropic-java");
     }
 
     @Test

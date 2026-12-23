@@ -59,6 +59,12 @@ app:
     # with no key fails every context at startup. The proposal tests set both per-context.
     enabled: false
     submission-key: ""
+  curator:
+    # Off, explicitly, as above. No test may reach Anthropic, so the key is blanked too: the
+    # curator tests set both per-context and replace the client.
+    enabled: false
+  anthropic:
+    api-key: ""
   jwt:
     # Fixed test secret so @SpringBootTest contexts can resolve app.jwt.secret without an
     # env var -- deliberately not the dev default, to keep test config self-contained.

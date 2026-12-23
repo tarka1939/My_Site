@@ -5,7 +5,8 @@
  * {@code /admin/proposals}.
  *
  * <p>Depends on {@code project} and {@code about} through their services, so an approved proposal
- * meets every rule an admin's own save does. No other module depends on this one.
+ * meets every rule an admin's own save does. {@code curator} (Phase 7f) files its suggestions through
+ * {@link ProposalService#submit}.
  *
  * <p>Every bean here is behind {@link ConditionalOnProposalsEnabled}, which is off by default. The
  * submit-only key is checked before a request gets here, by

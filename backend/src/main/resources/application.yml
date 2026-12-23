@@ -62,6 +62,14 @@ app:
     # off, and required once it is on: ProposalKeyAuthorizationManager fails startup without it, as
     # GithubSignatureVerifier does for the webhook secret.
     submission-key: ${PROPOSALS_SUBMISSION_KEY:}
+  # Phase 7f (#360): drafts proposals when a synced repository changes. Off by default. On, it needs
+  # app.github-sync and app.proposals on as well, and the API key below, or the application does not
+  # start. Each run costs money, so the key's spend limit in the Anthropic Console is the last guard.
+  curator:
+    enabled: ${CURATOR_ENABLED:false}
+  # Only read by a feature that is switched on. Optional until then.
+  anthropic:
+    api-key: ${ANTHROPIC_API_KEY:}
   cors:
     # Issue #44. Exact origins, comma-separated -- no wildcards, and a wildcard entry fails
     # startup rather than being quietly honoured (SecurityConfig#parseAllowedOrigins). The

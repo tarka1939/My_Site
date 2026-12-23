@@ -4,6 +4,7 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -64,17 +65,20 @@ class GithubProjectSyncListener {
     private final GithubSyncPolicy syncPolicy;
     private final ProjectService projectService;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher events;
 
     GithubProjectSyncListener(
         GithubSyncRecordRepository repository,
         GithubSyncPolicy syncPolicy,
         ProjectService projectService,
-        ObjectMapper objectMapper
+        ObjectMapper objectMapper,
+        ApplicationEventPublisher events
     ) {
         this.repository = repository;
         this.syncPolicy = syncPolicy;
         this.projectService = projectService;
         this.objectMapper = objectMapper;
+        this.events = events;
     }
 
     /**
@@ -147,5 +151,10 @@ class GithubProjectSyncListener {
             log.info("GitHub delivery {} updated project {}'s GitHub fields for {}",
                 event.deliveryId(), outcome.projectId(), event.repoFullName());
         }
+
+        events.publishEvent(new GithubProjectSyncedEvent(
+            outcome.projectId(),
+            GithubRepositoryPayload.isPublic(root),
+            outcome.created() || GithubRepositoryPayload.mayChangeReadme(root, event.eventType())));
     }
 }

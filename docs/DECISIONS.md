@@ -985,6 +985,38 @@ The endpoints are `POST /api/v1/analytics/page-views`, `POST /api/v1/analytics/l
 - **An admin saving the edit form at the moment of an approval can still be overwritten.** The staleness check reads the content before the write, with no lock on the project row. It is the same last-write-wins two admin saves already have, and there is one admin.
 - Text in a proposal is untrusted until approved. The review page renders it through the same sanitising Markdown pipe as the public site.
 
+### 2026-12-23 - Phase 7f curator: one Claude call per changed README, and its only output is a proposal
+
+**Context:** The review inbox (7e) can hold a suggested change, but nothing on the site writes one. The owner chose this piece on 2026-12-22, on the estimate of about $2 a month (#360).
+
+**Decision:**
+
+1. **It files proposals and nothing else.** The 2026-08-18 rule stands: nothing automatic writes a curated field. The curator calls `ProposalService.submit`, inside the process, so it needs no key.
+2. **A README that may have changed starts it.** `githubsync` announces each synced delivery with a `GithubProjectSyncedEvent`. A published release counts, as does a push to the default branch that touches the README, and the first delivery of a repository the site did not know.
+3. **Queued, not run at once.** A row in `curator_task` says when. A run waits until the repository has been quiet for 15 minutes, and comes at most once a day per project. A change during the wait moves the run, so the last README of the day is the one read. In a table rather than in memory, because the wait outlives a restart.
+4. **One call, no tools, a fixed output shape.** Claude Opus 5.6 at medium effort, through Anthropic's own Java SDK. If a safety check declines the request, the API passes it to the model it recommends instead. The answer is new project text or null, and an About page edit or null.
+5. **An About page edit is a passage and its replacement,** applied only if the passage occurs exactly once. Rewriting the whole page would make the owner re-read it all to find what moved. A draft project never gets one, and Claude is not shown the page for it.
+6. **Only what the public can read.** The repository has to be on the sync allowlist, GitHub has to have said it is public, and the README is fetched with no credentials, so a private repository answers 404 whatever the first two say. Titles of drafts are not sent.
+7. **The README is untrusted.** It can try to steer the draft, and the owner's review is what stops that. Two things are also checked in code: a link has to be in the README, on the project already, or inside the repository, and typographic dashes are replaced.
+8. **A proposal names only the fields that differ.** Naming one that does not would make the proposal go stale for nothing (2026-12-22 ADR, point 5).
+9. **Behind a flag, off by default:** `CURATOR_ENABLED`. On without GitHub sync, the inbox or `ANTHROPIC_API_KEY`, the application does not start.
+
+**Alternatives considered:**
+- *Run on the webhook, limited to once a day.* Simpler, with no table. But a README pushed with a mistake and corrected five minutes later would be read with the mistake, and the correction dropped until the next change.
+- *An agent with tools that explores the repository.* Better informed, but each step is another paid call, and it hands untrusted text the means to act.
+- *Run it as a GitHub Action.* It would keep the API key off the server. The site would then depend on a workflow in every repository, and would not be doing the curating itself, which was the point.
+- *Spring's `RestClient` instead of the SDK,* as `ResendEmailClient` does. The SDK roughly doubles the jar, to 135 MB. It is kept because the request is built from typed names that a new API version changes at compile time, and because 7g needs it too.
+- *A cheaper model.* The curator runs rarely, and its text represents the owner.
+
+**Consequences:**
+- The bill is bounded by the number of repositories on the allowlist: one run a day each. A failed run is tried again the next day, three times at most. The spend limit on the key is the last guard, and only the owner can set it.
+- **A rejected suggestion can come back** with the next README change, because the curator does not know what was rejected.
+- **Two About page suggestions replace each other,** even when they are about different projects, since a source has one pending proposal per target.
+- A process that dies in the middle of a run loses that run. The next change starts another.
+- A README over 100,000 bytes is cut there.
+- Measured locally, switching it on, with the two features it needs, takes the process from about 425 MB to about 450 MB at startup, and to 465 MB after a run that stopped at GitHub. A run that reaches Claude has not been measured.
+- **The wording of the instructions has not been tried against the real API,** because no key exists yet. The first drafts are the test. Read them critically.
+
 ### [YYYY-MM-DD] - [Decision title]
 
 **Context:**

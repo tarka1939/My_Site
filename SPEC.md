@@ -30,7 +30,7 @@ Personal portfolio site (Angular + Spring Boot) that hosts your project portfoli
 
 - [x] Site publishing pieces (Phase 7e-7g, chosen by the owner 2026-12-22, one shipped before the next starts). See `docs/DECISIONS.md`, 2026-12-22:
   - 7e. Review inbox: a content change arrives as a proposal, and nothing changes on the site until the admin approves it (#356)
-  - 7f. Curator agent: writes proposals for the inbox when a synced repository changes
+  - 7f. Curator agent: writes proposals for the inbox when a synced repository changes (#360)
   - 7g. Guest helper: answers visitors' questions from the published content only
 
 ## Explicit non-goals
@@ -73,7 +73,7 @@ See `docs/DATA_MODEL.md` for the full data model. Core:
 - `ContactMessage`
 - `AdminUser`
 
-Phase 7 extensions add entities of their own (analytics events, GitHub sync records, agent log entries, DSP job records) - see `docs/DATA_MODEL.md`. GitHub sync records (7a), analytics events (7c) and content proposals (7e) are built; the other two are marked there as inferred and not yet confirmed against actual implementation needs.
+Phase 7 extensions add entities of their own (analytics events, GitHub sync records, agent log entries, DSP job records) - see `docs/DATA_MODEL.md`. GitHub sync records (7a), analytics events (7c), content proposals (7e) and curator tasks (7f) are built; the other two are marked there as inferred and not yet confirmed against actual implementation needs.
 
 ## API contract
 
