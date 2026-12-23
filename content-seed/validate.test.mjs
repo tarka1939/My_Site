@@ -56,7 +56,7 @@ describe('validate - the happy path', () => {
       await readFile(new URL('./projects.json', import.meta.url), 'utf8'),
     );
     assert.doesNotThrow(() => validate(doc.projects));
-    assert.equal(doc.projects.length, 5);
+    assert.equal(doc.projects.length, 11);
   });
 });
 

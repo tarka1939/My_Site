@@ -1,31 +1,47 @@
 # content-seed
 
-Applies the portfolio's five project entries to a running backend through the real HTTP API.
+Applies the portfolio's eleven project entries to a running backend through the real HTTP API.
 
 `projects.json` is the content. `seed.mjs` is the mechanism. They are separate on purpose: the
 copy is meant to be edited, and editing it should never require reading the script.
+
+`about.md` is the About page's Markdown. The script does not apply it: paste it into the admin's
+About editor. It was taken from the live page on 2026-12-22 and edited from there, so if the page
+is changed in the admin, copy the change back here.
 
 ---
 
 ## The copy in `projects.json` is signed off
 
-The owner approved all five entries as written on 2026-08-17 (4e961f0), with one change to System
-Equalizer's `startedOn`, and on 2026-10-14 confirmed the copy as published (#49). Every description
-in `projects.json` was transcribed from `docs/CONTENT_DRAFT.md` on branch `phase6/content-draft`,
-which describes itself as *"a document to be corrected, not a set of records to be loaded"*.
+The owner approved the December 2026 refresh on 2026-12-22: System Equalizer rewritten, seven new
+entries, and the "Selected projects" part of `about.md`. The same day they asked for the two
+coursework entries to become one, University Coursework, which is shortened from the text approved
+before. Some entries describe a private repository; the owner asked for that too, with links only to
+what is public.
+
+Animal Vision Simulator and Counter App are as approved on 2026-08-17 (4e961f0) and confirmed as
+published on 2026-10-14 (#49). Their descriptions were transcribed from `docs/CONTENT_DRAFT.md` on
+branch `phase6/content-draft`, which describes itself as *"a document to be corrected, not a set of
+records to be loaded"*.
 
 So:
 
 - **`projects.json` is the source of truth for what the site says.** Edit it, then re-run. The
   script never writes copy of its own and never edits the file.
-- The file carries `"_signedOff": true`, set in 4e961f0. If it is ever false, every run prints an
-  `UNSIGNED-OFF COPY` banner, and nothing else changes. Setting it is the owner's call.
-- Two entries carry **no dates at all, by decision** (both coursework entries). That is not an
-  oversight to be helpfully filled in; see the `_dates` note on each record and §5.4/§5.5 of the
+- The file carries `"_signedOff": true`. If it is ever false, every run prints an `UNSIGNED-OFF COPY`
+  banner, and nothing else changes. Setting it is the owner's call.
+- **The merge leaves two old rows behind.** A site seeded before it still holds "Algorithms & Data
+  Structures coursework (C++)" and "Numerical Methods coursework (Python)". Delete them in the admin
+  once University Coursework exists.
+- One entry carries **no dates at all, by decision** (University Coursework). That is not an
+  oversight to be helpfully filled in; see its `_dates` note and §5.4/§5.5 of the
   draft.
 - **System Equalizer's `startedOn` was a floor until 2026-08-17.** The draft inferred `2026-01-01`
   as the earliest month the work provably existed by. At sign-off the owner corrected it to November
   2025, and the record's `_dates` note says so.
+- **`images/` holds captures for projects with no picture of their own at a public address.** The entries
+  link them at a fixed commit, so a link works before the branch merges and does not change when a
+  file does. After replacing a picture, commit it first, then put that commit in the link.
 
 Unanswered questions about the copy - which images to use, whether the repos should be renamed,
 whether the coursework entries should be split - live in the draft's "Needs your input" sections,
@@ -79,7 +95,7 @@ export SEED_ADMIN_USERNAME=admin
 export SEED_ADMIN_PASSWORD=...          # never committed, never defaulted
 
 node content-seed/seed.mjs --dry-run    # show the plan, write nothing
-node content-seed/seed.mjs              # create or update all five
+node content-seed/seed.mjs              # create or update all eleven
 node content-seed/seed.mjs --remove     # delete stored projects whose title is in the data file
 node content-seed/seed.mjs --help
 ```
@@ -151,8 +167,8 @@ with no tags (#148).
 ## Idempotency
 
 **Titles are the seed's identity.** A run matches each record against stored projects by exact
-title: found means `PUT` (a full replacement), not found means `POST`. Running it twice leaves five
-projects, not ten. Running it after editing `projects.json` updates the five in place, which is
+title: found means `PUT` (a full replacement), not found means `POST`. Running it twice leaves eleven
+projects, not twenty-two. Running it after editing `projects.json` updates the eleven in place, which is
 what makes the file a source of truth rather than a one-shot import.
 
 Title matching is used because the API offers nothing better: there is no external-id or slug
@@ -171,7 +187,7 @@ Known failure modes, stated plainly:
   because the script genuinely cannot tell it apart from something a human made. Delete it by hand.
 - **A hand-made project with one of these exact titles would be adopted** - overwritten by a normal
   run, deleted by `--remove`. This is the one case where "never touches what it didn't create"
-  depends on titles not colliding. The five titles are distinctive enough that this is unlikely,
+  depends on titles not colliding. The eleven titles are distinctive enough that this is unlikely,
   but it is a real limit of title matching rather than something the script defends against.
 - **Two stored projects sharing a seeded title is ambiguous, so the run refuses** rather than
   picking one - in **both** modes. `--remove` used to delete both silently, which turned a title
@@ -224,17 +240,16 @@ against the contract as it stands: bare URL strings.
 
 When it does land, the change here is mechanical rather than a rewrite:
 
-- `projects.json` - three URLs in total across all five entries (two on System Equalizer, one on
-  Counter App; the other three entries have `"images": []`). Each becomes an object with an `alt`
-  string. The alt text itself is **new copy that has to be written and approved**, which is the
+- `projects.json` - one URL on most entries and two on System Equalizer; only VCMI Gameplay Features
+  still has `"images": []`. Each URL becomes an object with an `alt` string. The alt text itself is **new copy that has to be written and approved**, which is the
   real cost, not the format change.
 - `seed.mjs` - one validation branch, the block commented `images` in `validate()`. Nothing else
   reads `images`; it is passed through by the field allowlist untouched.
 
-Worth knowing when it lands: System Equalizer's two images are architecture **diagrams**, not
-screenshots. The detail page used to hardcode `"<title> screenshot N"`, which said so wrongly - but
+Worth knowing when it lands: System Equalizer's two images were architecture **diagrams** until the
+December 2026 refresh replaced them with GUI screenshots. The detail page used to hardcode `"<title> screenshot N"`, which said so wrongly - but
 that was already fixed by issue #87 (commit `c730443`, an ancestor of this branch). It now calls
-`projectImageAlt()`, which emits `"System Equalizer, image 1 of 2"` and cites these very diagrams
+`projectImageAlt()`, which emits `"System Equalizer, image 1 of 2"` and cites those diagrams
 as the reason it exists. So the mislabelling is already gone; what #97 would add is the ability to
 say what each image actually *contains*, which nothing on the frontend can invent from a bare URL.
 
