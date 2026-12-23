@@ -20,6 +20,8 @@
     <properties>
         <java.version>25</java.version>
         <spring-modulith.version>2.1.3</spring-modulith.version>
+        <!-- Anthropic's own SDK, for the curator (#360). Spring Boot does not manage it. -->
+        <anthropic-java.version>3.27.0</anthropic-java.version>
 
         <!-- An override of a version Spring Boot manages, to take a library past an advisory
              before the parent does, goes here (#272). A property pins: once the parent moves past
@@ -92,6 +94,12 @@
         <dependency>
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-core</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>${anthropic-java.version}</version>
         </dependency>
 
         <dependency>

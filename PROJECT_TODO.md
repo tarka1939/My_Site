@@ -269,7 +269,8 @@ These are the four "give the backend a real job" candidates from earlier. Build 
 **7e-7g. Site publishing** - chosen by the owner on 2026-12-22, all three, one at a time. The ADR is in `docs/DECISIONS.md`, 2026-12-22.
 - [x] 7e. Review inbox (#356): `proposal` package with a submit-only key, an admin list and review page, and a GitHub repository field on the project form. Behind `PROPOSALS_ENABLED`, off by default
 - [ ] **The owner, after the release carrying #356:** set `PROPOSALS_ENABLED=true` and a `PROPOSALS_SUBMISSION_KEY` on the server (`docs/DEPLOYMENT.md`), and fill in the GitHub repository of each live project. Without the second, a proposal or a push for one of those repositories starts a second project
-- [ ] 7f. Curator agent: writes proposals when a synced repository changes. Needs GitHub sync switched on and an Anthropic API key, which the owner creates
+- [x] 7f. Curator agent (#360): `curator` package. When a synced public repository's README changes, one Claude call drafts a proposal. Behind `CURATOR_ENABLED`, off by default. ADR 2026-12-23
+- [ ] **The owner, to switch 7f on:** create an Anthropic API key with a monthly spend limit, switch on GitHub sync with its allowlist and webhooks, then set `ANTHROPIC_API_KEY` and `CURATOR_ENABLED=true` (`docs/DEPLOYMENT.md`). The first drafts are the first real test of the instructions, so read them critically
 - [ ] 7g. Guest helper: answers visitors from published content only, with a daily cap. Changes what the privacy page has to say, and needs its own decision record first
 
 ## Phase 8 - Polishing and cleaning (added 2026-08-26)

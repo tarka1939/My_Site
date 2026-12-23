@@ -108,7 +108,7 @@ _Added 2026-07-24 - see `docs/DECISIONS.md` → Password reset flow ADR. Support
 
 ## Phase 7 extension entities
 
-**These are inferred from the Phase 7 feature descriptions in `PROJECT_TODO.md` - the TODO does not specify exact fields. Treat every table below as a draft to confirm or rewrite before implementing, not a settled schema.** GithubSyncRecord, AnalyticsEvent and ContentProposal are no longer drafts - see below.
+**These are inferred from the Phase 7 feature descriptions in `PROJECT_TODO.md` - the TODO does not specify exact fields. Treat every table below as a draft to confirm or rewrite before implementing, not a settled schema.** GithubSyncRecord, AnalyticsEvent, ContentProposal and CuratorTask are no longer drafts - see below.
 
 ### GithubSyncRecord (7a - GitHub webhook auto-sync)
 
@@ -218,6 +218,21 @@ Indexes: `(status, created_at DESC)` and `(created_at DESC)` for the inbox with 
 
 No retention job: decided proposals are kept as the record of what was suggested.
 
+### CuratorTask (7f - curator agent)
+
+**Decided 2026-12-23** (Phase 7f ADR in `docs/DECISIONS.md`, #360), built in `V14__curator_task.sql`. Which projects the curator still has to look at. One row per project, written with plain SQL and mapped to no entity.
+
+#### `curator_task`
+
+| Field | Type | Notes |
+|---|---|---|
+| project_id | uuid, PK, FK → Project, `ON DELETE CASCADE` | The key, so a second change before the run moves it instead of adding another |
+| due_at | timestamptz, nullable | When to run next. Null when there is nothing to do, and from the moment a run starts |
+| last_run_at | timestamptz, nullable | When the last run started. The next is at least a day later |
+| attempts | integer, not null, default 0 | Runs since the last change. Back to 0 with each change, and given up at 3 |
+
+Index: `(due_at)` where it is not null, for the job that looks for what is due.
+
 ---
 
 ## ER diagram
@@ -273,12 +288,19 @@ erDiagram
     }
 ```
 
-Phase 7 entities relate back to `PROJECT` as follows. `GITHUB_SYNC_RECORD` is built (Phase 7a) and shown as implemented - note it has **no** `PROJECT` relationship: #54 matched a delivery to its project by `repo_full_name` instead of a key. `ANALYTICS_EVENT` is decided (Phase 7c), and its line to `PROJECT` is dotted because it is an id with no foreign key. `CONTENT_PROPOSAL` is built (Phase 7e). The rest are still speculative - see the caveat above each table - and are not implemented until their sub-phase starts:
+Phase 7 entities relate back to `PROJECT` as follows. `GITHUB_SYNC_RECORD` is built (Phase 7a) and shown as implemented - note it has **no** `PROJECT` relationship: #54 matched a delivery to its project by `repo_full_name` instead of a key. `ANALYTICS_EVENT` is decided (Phase 7c), and its line to `PROJECT` is dotted because it is an id with no foreign key. `CONTENT_PROPOSAL` (Phase 7e) and `CURATOR_TASK` (Phase 7f) are built. The rest are still speculative - see the caveat above each table - and are not implemented until their sub-phase starts:
 
 ```mermaid
 erDiagram
     PROJECT |o..o{ ANALYTICS_EVENT : "project_id, no FK"
     PROJECT |o--o{ CONTENT_PROPOSAL : "project_id, nullable"
+    PROJECT ||--o| CURATOR_TASK : "project_id"
+    CURATOR_TASK {
+        uuid project_id PK
+        timestamptz due_at
+        timestamptz last_run_at
+        int attempts
+    }
     CONTENT_PROPOSAL {
         uuid id PK
         string target
@@ -344,4 +366,5 @@ erDiagram
   versions, which this does not touch, so the release is followed by one manual `VACUUM FULL`
   (`docs/DEPLOYMENT.md`, section 7a).
 - `V13__content_proposal.sql` (#356) - creates `content_proposal` (see ContentProposal above). Additive; touches nothing existing.
+- `V14__curator_task.sql` (#360) - creates `curator_task` (see CuratorTask above). Additive; touches nothing existing.
 - Record schema changes here as they land, or link to migration files directly.
