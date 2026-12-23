@@ -31,7 +31,7 @@ Personal portfolio site (Angular + Spring Boot) that hosts your project portfoli
 - [x] Site publishing pieces (Phase 7e-7g, chosen by the owner 2026-12-22, one shipped before the next starts). See `docs/DECISIONS.md`, 2026-12-22:
   - 7e. Review inbox: a content change arrives as a proposal, and nothing changes on the site until the admin approves it (#356)
   - 7f. Curator agent: writes proposals for the inbox when a synced repository changes (#360)
-  - 7g. Guest helper: answers visitors' questions from the published content only
+  - 7g. Guest helper: answers visitors' questions from the published content only (#362)
 
 ## Explicit non-goals
 
@@ -77,7 +77,7 @@ Phase 7 extensions add entities of their own (analytics events, GitHub sync reco
 
 ## API contract
 
-The full OpenAPI 3.0 spec lives at `docs/openapi.yaml` (written 2026-07-24, validated against `openapi-spec-validator`). Covers the core endpoints (Project, Tag, Contact, Auth), the About page (#213), Phase 7a's GitHub webhook (`/webhooks/github`), and Phase 7c's analytics (`/analytics/page-views`, `/analytics/link-clicks`, `/admin/analytics`; #58, #59), and Phase 7e's review inbox (`/proposals`, `/admin/proposals`; #356). Endpoints for the remaining Phase 7 extensions, 7b and 7d, are deliberately excluded until each sub-phase starts, since those entities are still draft/unconfirmed (see `docs/DATA_MODEL.md`).
+The full OpenAPI 3.0 spec lives at `docs/openapi.yaml` (written 2026-07-24, validated against `openapi-spec-validator`). Covers the core endpoints (Project, Tag, Contact, Auth), the About page (#213), Phase 7a's GitHub webhook (`/webhooks/github`), and Phase 7c's analytics (`/analytics/page-views`, `/analytics/link-clicks`, `/admin/analytics`; #58, #59), and Phase 7e's review inbox (`/proposals`, `/admin/proposals`; #356), and Phase 7g's guest helper (`/guest-helper`, `/guest-helper/questions`; #362). Endpoints for the remaining Phase 7 extensions, 7b and 7d, are deliberately excluded until each sub-phase starts, since those entities are still draft/unconfirmed (see `docs/DATA_MODEL.md`).
 
 - `docs/openapi.yaml`
 

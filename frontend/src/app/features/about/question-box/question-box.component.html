@@ -1,0 +1,43 @@
+@if (available()) {
+  <section class="question-box" aria-labelledby="question-box-heading">
+    <h2 id="question-box-heading">Ask about my work</h2>
+    <p>
+      An AI model, Claude, answers from what this site says about me and my projects. It can get
+      things wrong. <a routerLink="/privacy">What happens to your question</a>
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="ask()" novalidate>
+      <label for="question-box-question">Your question</label>
+      <textarea
+        id="question-box-question"
+        rows="2"
+        maxlength="500"
+        formControlName="question"
+        [attr.aria-describedby]="problem() ? 'question-box-problem' : null"
+      ></textarea>
+      <button type="submit" [disabled]="asking()">{{ asking() ? 'Asking…' : 'Ask' }}</button>
+    </form>
+
+    @if (problem(); as message) {
+      <p id="question-box-problem" class="problem" role="alert">{{ message }}</p>
+    }
+
+    <!-- Always present and empty until there is an answer: a live region added together with its
+         text is not reliably announced. -->
+    <div role="status">
+      @if (answer(); as given) {
+        <div class="answer">
+          <p class="answer__source">Answer written by AI</p>
+          <p class="answer__text">{{ given.answer }}</p>
+          @if (given.projects.length > 0) {
+            <ul>
+              @for (project of given.projects; track project.id) {
+                <li><a [routerLink]="['/projects', project.id]">{{ project.title }}</a></li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+  </section>
+}

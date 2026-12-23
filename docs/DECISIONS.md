@@ -1017,6 +1017,36 @@ The endpoints are `POST /api/v1/analytics/page-views`, `POST /api/v1/analytics/l
 - Measured locally, switching it on, with the two features it needs, takes the process from about 425 MB to about 450 MB at startup, and to 465 MB after a run that stopped at GitHub. A run that reaches Claude has not been measured.
 - **The wording of the instructions has not been tried against the real API,** because no key exists yet. The first drafts are the test. Read them critically.
 
+### 2026-12-23 - Phase 7g guest helper: one question, one answer, from published content, nothing kept
+
+**Context:** The last of the three publishing pieces the owner chose on 2026-12-22 (#362). A recruiter often has one question, such as whether the owner has worked with a given technology, and the answer is spread over the project pages. The endpoint is the first here where a stranger's request costs money, and the first that sends what a visitor typed to another company.
+
+**Decision:**
+
+1. **Claude sees only what a visitor can already read:** the published projects and the About page, all of it, in every request. So no question, however phrased, can bring out a draft or a private repository, because neither is there.
+2. **One question, one answer.** No conversation, no tools. The model is Claude Haiku 5.5 at low effort, with a 30 second limit.
+3. **Two limits, checked before anything is spent:** 10 questions an hour per address, then 100 a day (UTC) for the whole site. Once the day's are gone, the box disappears until the next day. The day's count is a counter of its own and not a key in `InMemoryRateLimiter`, which keeps every visitor's key for the longest window anyone asks for.
+4. **Nothing is kept.** Neither the question nor the answer is stored or logged, only token counts. The visitor's address is not sent to Anthropic. The privacy page says all this, in wording the owner signed off on 2026-12-23, so a change to any of it starts with that page.
+5. **The answer is plain text.** It is bound as text, not rendered as Markdown. It names projects by number, and the server turns the numbers into links, so an answer cannot carry a link of its own.
+6. **It is labelled as AI,** above the box and on each answer. It does not speak for the owner: it is told to promise nothing and to leave judgements to the reader.
+7. **On the About page, below the owner's text.** The site first asks `GET /guest-helper` whether a question can be taken, and shows nothing if not. That path answers while the feature is off too, because a 404 there would put an error in every visitor's console.
+8. **Behind a flag, off by default:** `GUEST_HELPER_ENABLED`, with the same `ANTHROPIC_API_KEY` as the curator.
+
+**Alternatives considered:**
+- *A chat with history.* It invites long sessions, each turn costs more than the last, and the history would have to be kept somewhere.
+- *Search over the content, sending only what matches.* All of it is about 30 KB today, which is small enough to send whole, and a search can miss.
+- *Storing questions,* so the owner could see what people ask. Useful, but it means keeping what strangers typed. The owner can revisit it, starting with the privacy page.
+- *A CAPTCHA.* Another third party on the site. The daily limit already bounds the harm.
+- *A larger model.* Better answers, at about forty times the price of this one.
+
+**Consequences:**
+- **Cost:** at 100 questions every day, about $3 a month for the input at today's content and list prices, plus at most $3 for the output. Realistic use is a small part of that. The spend limit on the key is the last guard.
+- **Someone can use up the day's questions on purpose,** from several addresses. The box is then gone until midnight UTC, and nothing else is affected.
+- A restart gives the day's count back.
+- **It can be wrong,** and a visitor can word a question to get an odd answer. Only they see it, but they can take a screenshot.
+- A question a safety check declines gets a fixed sentence. The API has no fallback model for Haiku.
+- **The instructions have not been tried against the real API,** because no key exists yet. Ask it a dozen questions before leaving it on, including some it should not answer.
+
 ### [YYYY-MM-DD] - [Decision title]
 
 **Context:**

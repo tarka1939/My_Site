@@ -18,6 +18,7 @@ Package-by-feature under `io.github.tarka1939.mysite`, with boundaries enforced 
 | `analytics/` | `analytics/page-views`, `analytics/link-clicks` (public POST), `admin/analytics` (admin GET) - Phase 7c, off unless `ANALYTICS_ENABLED=true` |
 | `proposal/` | `proposals` (POST, submit-only key), `admin/proposals` (admin) - Phase 7e, off unless `PROPOSALS_ENABLED=true` |
 | `curator/` | none. Drafts proposals when `githubsync` reports a changed README - Phase 7f, off unless `CURATOR_ENABLED=true` |
+| `guesthelper/` | `guest-helper` (public GET, always mapped), `guest-helper/questions` (public POST, rate-limited) - Phase 7g, off unless `GUEST_HELPER_ENABLED=true` |
 
 Cross-cutting pieces (security config, the exception handler, the shared rate limiter, client-IP
 resolution behind proxies, the async executor, the Resend client) live in the root package.

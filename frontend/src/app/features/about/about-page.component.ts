@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AboutService } from '../../core/api/api/about.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { markdownToSummaryText, renderMarkdown } from '../../shared/markdown/markdown';
+import { QuestionBoxComponent } from './question-box/question-box.component';
 
 /**
  * The public About page (#213). One GET, one Markdown body, rendered through exactly the path a
@@ -17,6 +18,7 @@ import { markdownToSummaryText, renderMarkdown } from '../../shared/markdown/mar
 @Component({
   selector: 'app-about-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [QuestionBoxComponent],
   templateUrl: './about-page.component.html',
   styleUrl: './about-page.component.scss',
 })

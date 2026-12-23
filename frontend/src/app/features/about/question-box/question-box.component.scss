@@ -1,0 +1,69 @@
+.question-box {
+  margin-top: 2.5rem;
+  max-width: 40rem;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+label {
+  font-weight: var(--weight-emphasis);
+}
+
+textarea {
+  padding: 0.5rem;
+  // The muted value for the 3:1 an input's outline needs, as on the contact form.
+  border: 1px solid var(--color-text-muted);
+  border-radius: 0.25rem;
+}
+
+button {
+  align-self: flex-start;
+  padding: 0.5rem 1.25rem;
+  border: none;
+  border-radius: 0.25rem;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.problem {
+  color: var(--color-error);
+}
+
+.answer {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    margin-top: 0.75rem;
+    padding-left: 1.25rem;
+  }
+}
+
+.answer__source {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.answer__text {
+  margin-top: 0.25rem;
+  // The answer is plain text, so its line breaks are the only structure it has.
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
