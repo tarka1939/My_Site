@@ -38,6 +38,8 @@ export class QuestionBoxComponent {
   protected readonly asking = signal(false);
   protected readonly answer = signal<GuestAnswer | null>(null);
   protected readonly problem = signal<string | null>(null);
+  /** Whether the problem is the question itself, and not the attempt to answer it. */
+  protected readonly unusable = signal(false);
 
   constructor() {
     this.api
@@ -56,6 +58,7 @@ export class QuestionBoxComponent {
     }
     this.answer.set(null);
     this.problem.set(null);
+    this.unusable.set(this.form.invalid);
     if (this.form.invalid) {
       this.problem.set('Type a question first.');
       return;

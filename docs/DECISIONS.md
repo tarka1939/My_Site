@@ -1041,7 +1041,7 @@ The endpoints are `POST /api/v1/analytics/page-views`, `POST /api/v1/analytics/l
 
 **Consequences:**
 - **Cost:** at 100 questions every day, about $3 a month for the input at today's content and list prices, plus at most $3 for the output. Realistic use is a small part of that. The spend limit on the key is the last guard.
-- **Someone can use up the day's questions on purpose,** from several addresses. The box is then gone until midnight UTC, and nothing else is affected.
+- **Someone can use up the day's questions on purpose.** One address needs about nine hours for it, several need less. The box is then gone until midnight UTC, and nothing else is affected.
 - A restart gives the day's count back.
 - **It can be wrong,** and a visitor can word a question to get an odd answer. Only they see it, but they can take a screenshot.
 - A question a safety check declines gets a fixed sentence. The API has no fallback model for Haiku.

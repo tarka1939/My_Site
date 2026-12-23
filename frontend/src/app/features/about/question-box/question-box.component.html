@@ -14,8 +14,11 @@
         maxlength="500"
         formControlName="question"
         [attr.aria-describedby]="problem() ? 'question-box-problem' : null"
+        [attr.aria-invalid]="unusable() ? 'true' : null"
       ></textarea>
-      <button type="submit" [disabled]="asking()">{{ asking() ? 'Asking…' : 'Ask' }}</button>
+      <!-- aria-disabled and not disabled, which would drop keyboard focus to the top of the page.
+           ask() ignores a second press. -->
+      <button type="submit" [attr.aria-disabled]="asking()">{{ asking() ? 'Asking…' : 'Ask' }}</button>
     </form>
 
     @if (problem(); as message) {
@@ -25,6 +28,9 @@
     <!-- Always present and empty until there is an answer: a live region added together with its
          text is not reliably announced. -->
     <div role="status">
+      @if (asking()) {
+        <p>Writing an answer…</p>
+      }
       @if (answer(); as given) {
         <div class="answer">
           <p class="answer__source">Answer written by AI</p>

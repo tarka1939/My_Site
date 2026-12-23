@@ -116,10 +116,10 @@ class GuestHelperIntegrationTest {
 
     @Test
     void anAnswer_comesWithLinksToTheProjectsItNames_andNoOthers() throws Exception {
-        answer("Tool does.", 1, 1, 0, 2, -1);
+        answer("Tool \u2014 it does.", 1, 1, 0, 2, -1);
         ask(QUESTION)
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.answer").value("Tool does."))
+            .andExpect(jsonPath("$.answer").value("Tool - it does."))
             .andExpect(jsonPath("$.projects.length()").value(1))
             .andExpect(jsonPath("$.projects[0].id").value(tool.toString()))
             .andExpect(jsonPath("$.projects[0].title").value("Tool"));

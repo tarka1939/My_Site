@@ -75,15 +75,19 @@ describe('QuestionBoxComponent', () => {
 
     expect(askGuestHelper).not.toHaveBeenCalled();
     expect(host(fixture).querySelector('[role="alert"]')?.textContent).toBe('Type a question first.');
+    expect(host(fixture).querySelector('textarea')?.getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('asks once at a time', async () => {
+  it('asks once at a time, says it is working, and leaves the button focusable', async () => {
     askGuestHelper.mockReturnValue(NEVER);
     const fixture = await askQuestion();
     await submitForm(fixture);
 
     expect(askGuestHelper).toHaveBeenCalledTimes(1);
-    expect(host(fixture).querySelector('button')?.disabled).toBe(true);
+    const button = host(fixture).querySelector('button')!;
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(host(fixture).querySelector('[role="status"]')?.textContent).toContain('Writing an answer');
   });
 
   it("shows a limit's own words, and one plain sentence for every other failure", async () => {

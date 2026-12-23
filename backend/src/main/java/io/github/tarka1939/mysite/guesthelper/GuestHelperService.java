@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import io.github.tarka1939.mysite.ClientIpHasher;
 import io.github.tarka1939.mysite.InMemoryRateLimiter;
+import io.github.tarka1939.mysite.PlainDashes;
 import io.github.tarka1939.mysite.RateLimitExceededException;
 import io.github.tarka1939.mysite.about.AboutPageService;
 import io.github.tarka1939.mysite.project.LinkDto;
@@ -69,7 +70,7 @@ class GuestHelperService {
         List<ProjectResponse> published =
             projects.listPublishedProjects(PageRequest.of(0, MAX_PROJECTS), List.of()).content();
         return claude.answer(content(published), question.strip())
-            .map(draft -> new GuestAnswer(draft.answer().strip(), named(draft.projects(), published)))
+            .map(draft -> new GuestAnswer(PlainDashes.in(draft.answer().strip()), named(draft.projects(), published)))
             .orElseGet(() -> new GuestAnswer(DECLINED, List.of()));
     }
 
