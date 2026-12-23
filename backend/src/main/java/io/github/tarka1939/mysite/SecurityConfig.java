@@ -259,6 +259,12 @@ public class SecurityConfig {
                 // app.analytics.enabled is true, so with the flag off this permit, like the
                 // webhook's, yields a 404.
                 .requestMatchers(HttpMethod.POST, "/api/v1/analytics/page-views", "/api/v1/analytics/link-clicks").permitAll()
+                // Phase 7g's guest helper (#362): whether the question box is on, and the question itself.
+                // Both paths exact, for the webhook's reason above. The second one spends money, which
+                // is bounded per address and per day in GuestHelperService, and it is mapped only
+                // while app.guest-helper.enabled is true.
+                .requestMatchers(HttpMethod.GET, "/api/v1/guest-helper").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/guest-helper/questions").permitAll()
                 // Phase 7e's submit-only endpoint (#356). Not a permitAll: the caller's key is checked
                 // here, before the body is parsed, and being logged in as the admin does not stand
                 // in for it. One method and one exact path, so the key opens nothing under it, and

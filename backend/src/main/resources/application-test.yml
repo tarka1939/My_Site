@@ -63,6 +63,8 @@ app:
     # Off, explicitly, as above. No test may reach Anthropic, so the key is blanked too: the
     # curator tests set both per-context and replace the client.
     enabled: false
+  guest-helper:
+    enabled: false
   anthropic:
     api-key: ""
   jwt:

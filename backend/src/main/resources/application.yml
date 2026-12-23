@@ -67,7 +67,11 @@ app:
   # start. Each run costs money, so the key's spend limit in the Anthropic Console is the last guard.
   curator:
     enabled: ${CURATOR_ENABLED:false}
-  # Only read by a feature that is switched on. Optional until then.
+  # Phase 7g (#362): answers visitors' questions with Claude. Off by default. On, it needs the API key
+  # below, or the application does not start. Each question costs money: see GuestHelperService's limits.
+  guest-helper:
+    enabled: ${GUEST_HELPER_ENABLED:false}
+  # Only read by a feature that is switched on (the two above). Optional until then.
   anthropic:
     api-key: ${ANTHROPIC_API_KEY:}
   cors:

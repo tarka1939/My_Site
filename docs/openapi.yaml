@@ -6,8 +6,8 @@ info:
 
     Scope: Phase 1-3 core endpoints, plus each Phase 7 extension endpoint as its sub-phase
     actually starts (see PROJECT_TODO.md). Phase 7a's GitHub webhook receiver and Phase 7c's
-    analytics are in, and so is Phase 7e's review inbox; the agent log and DSP demo endpoints are
-    still out -- those entities remain marked draft/unconfirmed in docs/DATA_MODEL.md and get
+    analytics are in, and so are Phase 7e's review inbox and Phase 7g's guest helper; the agent log
+    and DSP demo endpoints are still out -- those entities remain marked draft/unconfirmed in docs/DATA_MODEL.md and get
     their own OpenAPI additions when their sub-phase begins.
 
     Conventions:
@@ -66,6 +66,10 @@ tags:
       The site's own visitor counts (Phase 7c): two public event endpoints that the site's pages
       call, and an admin summary. Off unless `app.analytics.enabled` is true. The privacy design
       is the 2026-10-18 analytics ADR in docs/DECISIONS.md.
+  - name: GuestHelper
+    description: |
+      The question box (Phase 7g, #362). Off unless `app.guest-helper.enabled` is true. The design
+      is the 2026-12-23 guest helper ADR in docs/DECISIONS.md.
   - name: Proposals
     description: |
       The content review inbox (Phase 7e, #356): one submit-only operation, and the admin's list,
@@ -608,6 +612,63 @@ paths:
                 $ref: '#/components/schemas/ValidationProblemDetail'
         '429':
           $ref: '#/components/responses/RateLimited'
+
+  /guest-helper:
+    get:
+      operationId: getGuestHelperStatus
+      summary: Whether the question box can take a question
+      description: |
+        Public. The site asks this before it shows the question box. `available` is false while
+        `app.guest-helper.enabled` is false, and for the rest of the day (UTC) once the site has
+        answered as many questions as it may. This path is mapped either way, unlike the rest of
+        what a feature flag turns off, so that the landing page never requests a 404.
+      tags: [GuestHelper]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestHelperStatus'
+
+  /guest-helper/questions:
+    post:
+      operationId: askGuestHelper
+      summary: Ask a question about the published projects
+      description: |
+        Public. The question goes to Anthropic with the published projects and the About page, and
+        the Claude model writes the answer from those alone. Neither the question nor the answer is
+        stored or logged here. There is no conversation: each question stands on its own.
+
+        Limited to 10 questions an hour per requester and 100 a day for the whole site. Both answer
+        429, and `detail` says which and can be shown to the visitor.
+
+        **Feature flag.** Off by default. While `app.guest-helper.enabled` is false this path is not
+        mapped and answers 404.
+      tags: [GuestHelper]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestQuestion'
+      responses:
+        '200':
+          description: The answer, which may be that the site does not say
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestAnswer'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/GuestHelperDisabled'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/NoAnswer'
 
   /analytics/page-views:
     post:
@@ -1161,6 +1222,20 @@ components:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
 
+    GuestHelperDisabled:
+      description: The guest helper is turned off (`app.guest-helper.enabled` is false), so this path is not mapped.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+    NoAnswer:
+      description: No answer could be written just now. The same question may work in a moment.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
     ProposalsDisabled:
       description: The review inbox is turned off (`app.proposals.enabled` is false), so this path is not mapped.
       content:
@@ -1183,6 +1258,47 @@ components:
           format: uri
           maxLength: 500
           example: https://github.com/tarka1939/Equalizer
+
+    GuestHelperStatus:
+      type: object
+      required: [available]
+      properties:
+        available:
+          type: boolean
+
+    GuestQuestion:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Must not be blank.
+
+    GuestAnswer:
+      type: object
+      required: [answer, projects]
+      properties:
+        answer:
+          type: string
+          description: Plain text, not Markdown. Written by an AI model, so show it as text and say so.
+        projects:
+          type: array
+          maxItems: 3
+          description: The published projects the answer is about, most relevant first. May be empty.
+          items:
+            $ref: '#/components/schemas/GuestAnswerProject'
+
+    GuestAnswerProject:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
 
     AboutPage:
       type: object

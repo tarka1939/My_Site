@@ -12,6 +12,8 @@ api/auth.service.ts
 api/auth.serviceInterface.ts
 api/contact.service.ts
 api/contact.serviceInterface.ts
+api/guestHelper.service.ts
+api/guestHelper.serviceInterface.ts
 api/projects.service.ts
 api/projects.serviceInterface.ts
 api/proposals.service.ts
@@ -37,6 +39,10 @@ model/contactMessageAck.ts
 model/contactMessagePageResponse.ts
 model/contactMessageWriteRequest.ts
 model/githubWebhookAck.ts
+model/guestAnswer.ts
+model/guestAnswerProject.ts
+model/guestHelperStatus.ts
+model/guestQuestion.ts
 model/link.ts
 model/linkClickEvent.ts
 model/loginRequest.ts
