@@ -67,6 +67,7 @@ describe('PrivacyPageComponent', () => {
       'What is not collected',
       'Opting out',
       'The contact form',
+      'The question box',
       'Hosting',
     ]);
     // Nothing below h2: the draft has two levels and the page must not invent a third.

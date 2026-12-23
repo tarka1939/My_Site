@@ -309,6 +309,18 @@ Copy this block per entry:
 
 <!-- Add entries below, most recent first -->
 
+## 2026-12-23 - Guest helper and curator: a form nothing submitted, and an edit a draft could undo
+
+Two mistakes from Phases 7f and 7g, one caught by a test and one by the cold review.
+
+**A submit handler that never ran (#362).** The question box had `<form (ngSubmit)="ask()">` around a single `[formControl]`, with no `[formGroup]`. `ngSubmit` is an output of the form group directive, so without one it is a listener for an event nothing fires. The build and the lint were both green. The component's specs caught it, because they submit through the DOM (`src/testing/zoneless.ts`). Had they called `component['ask']()`, all of them would have passed on a form that did nothing.
+
+**A draft that could undo the owner's edit (#360, PR #361).** The curator read the About page, waited for Claude, and filed its draft. The inbox recorded the page as it was at filing, not as Claude had seen it. An edit made during the call was therefore missing from the draft, and the staleness check, which exists for exactly this, saw nothing wrong. The cold review found it by reading. The fix reads the site again after the call.
+
+**Takeaway for next time:**
+- **A snapshot taken for a later comparison has to be the one the work was done from.** Taken at the end, it compares the present with itself.
+- **A slow call in the middle of a read and a write is a race,** even with one user.
+
 ## 2026-12-22 - Dispatched session: a contract promise the filter chain could not keep (#356, PR #357)
 
 **Task given:** Let content changes reach the site from outside, with the owner approving each one.

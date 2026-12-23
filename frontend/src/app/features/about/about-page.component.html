@@ -15,4 +15,5 @@
        invalid markup the browser silently restructures. .markdown-body is global in styles.scss
        because component styles never reach [innerHTML] content. -->
   <div class="about-body markdown-body" [innerHTML]="bodyHtml()"></div>
+  <app-question-box />
 }

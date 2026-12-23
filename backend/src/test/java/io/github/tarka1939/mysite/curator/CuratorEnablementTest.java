@@ -16,6 +16,7 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.env.MockEnvironment;
 
+import io.github.tarka1939.mysite.AnthropicClientConfig;
 import io.github.tarka1939.mysite.about.AboutPageService;
 import io.github.tarka1939.mysite.githubsync.GithubSyncPolicy;
 import io.github.tarka1939.mysite.project.ProjectService;
@@ -33,6 +34,7 @@ class CuratorEnablementTest {
 
     private final ApplicationContextRunner curatorAlone = new ApplicationContextRunner()
         .withUserConfiguration(GATED.toArray(Class<?>[]::new))
+        .withUserConfiguration(AnthropicClientConfig.class)
         .withBean(JdbcClient.class, () -> mock(JdbcClient.class))
         .withBean(ObjectMapper.class, ObjectMapper::new)
         .withBean(ProjectService.class, () -> mock(ProjectService.class))

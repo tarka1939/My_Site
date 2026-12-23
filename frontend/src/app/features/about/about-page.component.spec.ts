@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { clearSeoTags, seoContent } from '../../../testing/seo-tags';
 import { AboutService } from '../../core/api/api/about.service';
+import { GuestHelperService } from '../../core/api/api/guestHelper.service';
 import { AboutPageComponent } from './about-page.component';
 
 const WRITTEN = {
@@ -22,7 +23,14 @@ describe('AboutPageComponent', () => {
     getAboutPage = vi.fn().mockReturnValue(response);
     await TestBed.configureTestingModule({
       imports: [AboutPageComponent],
-      providers: [provideRouter([]), { provide: AboutService, useValue: { getAboutPage } }],
+      providers: [
+        provideRouter([]),
+        { provide: AboutService, useValue: { getAboutPage } },
+        {
+          provide: GuestHelperService,
+          useValue: { getGuestHelperStatus: () => of({ available: true }) },
+        },
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(AboutPageComponent);
     fixture.detectChanges();
@@ -48,6 +56,15 @@ describe('AboutPageComponent', () => {
       'two',
     ]);
     expect(body.textContent).not.toContain('**');
+  });
+
+  it('puts the question box below the written page, and on no other state of it', async () => {
+    const written = (await setUp()).nativeElement as HTMLElement;
+    expect(written.querySelector('.about-body + app-question-box')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    const unwritten = (await setUp(of({ body: '', updatedAt: WRITTEN.updatedAt }))).nativeElement as HTMLElement;
+    expect(unwritten.querySelector('app-question-box')).toBeNull();
   });
 
   it('shows a notice, not a blank, for the unwritten page', async () => {

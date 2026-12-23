@@ -271,7 +271,8 @@ These are the four "give the backend a real job" candidates from earlier. Build 
 - [ ] **The owner, after the release carrying #356:** set `PROPOSALS_ENABLED=true` and a `PROPOSALS_SUBMISSION_KEY` on the server (`docs/DEPLOYMENT.md`), and fill in the GitHub repository of each live project. Without the second, a proposal or a push for one of those repositories starts a second project
 - [x] 7f. Curator agent (#360): `curator` package. When a synced public repository's README changes, one Claude call drafts a proposal. Behind `CURATOR_ENABLED`, off by default. ADR 2026-12-23
 - [ ] **The owner, to switch 7f on:** create an Anthropic API key with a monthly spend limit, switch on GitHub sync with its allowlist and webhooks, then set `ANTHROPIC_API_KEY` and `CURATOR_ENABLED=true` (`docs/DEPLOYMENT.md`). The first drafts are the first real test of the instructions, so read them critically
-- [ ] 7g. Guest helper: answers visitors from published content only, with a daily cap. Changes what the privacy page has to say, and needs its own decision record first
+- [x] 7g. Guest helper (#362): `guesthelper` package and a question box on the About page. One Claude call per question, from the published content alone, 100 a day at most, nothing stored. Behind `GUEST_HELPER_ENABLED`, off by default. The owner signed off the privacy page's new paragraph. ADR 2026-12-23
+- [ ] **The owner, to switch 7g on:** the same API key as 7f, then `GUEST_HELPER_ENABLED=true`. Ask it a dozen questions first, including some it should not answer
 
 ## Phase 8 - Polishing and cleaning (added 2026-08-26)
 

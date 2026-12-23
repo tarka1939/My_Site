@@ -25,6 +25,7 @@ import org.springframework.web.client.RestClientException;
 import com.anthropic.errors.AnthropicException;
 
 import io.github.tarka1939.mysite.InvalidProposalException;
+import io.github.tarka1939.mysite.PlainDashes;
 import io.github.tarka1939.mysite.RateLimitExceededException;
 import io.github.tarka1939.mysite.ResourceNotFoundException;
 import io.github.tarka1939.mysite.about.AboutPageService;
@@ -217,7 +218,7 @@ class CuratorService {
     }
 
     private static String reasonLine(ProjectResponse project, String reason) {
-        String line = plainDashes(reason == null || reason.isBlank()
+        String line = PlainDashes.in(reason == null || reason.isBlank()
             ? "The repository of " + project.title() + " changed." : reason.strip());
         return line.length() <= MAX_REASON ? line : line.substring(0, MAX_REASON - 3) + "...";
     }
@@ -244,9 +245,9 @@ class CuratorService {
     private static ProposedProject changes(ProjectResponse project, CuratorDraft.ProjectText draft, String readme) {
         List<LinkDto> current = links(project);
         List<LinkDto> links = draft.links().stream()
-            .map(link -> new LinkDto(plainDashes(link.label()), link.url()))
+            .map(link -> new LinkDto(PlainDashes.in(link.label()), link.url()))
             .toList();
-        String description = plainDashes(draft.description());
+        String description = PlainDashes.in(draft.description());
         KnownAddresses known = new KnownAddresses(repositoryUrl(project), readme,
             current.stream().map(LinkDto::url).collect(Collectors.joining("\n", "", "\n")) + project.description());
         // The field stays as it is, rather than losing the one link: a link Claude only misspelled
@@ -263,7 +264,7 @@ class CuratorService {
         Set<String> currentTags = project.tags().stream().map(tag -> lower(tag.name())).collect(Collectors.toSet());
 
         return new ProposedProject(
-            unlessSame(plainDashes(draft.title()), project.title()),
+            unlessSame(PlainDashes.in(draft.title()), project.title()),
             unlessSame(description, project.description()),
             unlessSame(links, current),
             null,
@@ -284,18 +285,13 @@ class CuratorService {
             log.warn("Curator dropped an About page edit: its passage does not occur exactly once");
             return Optional.empty();
         }
-        String body = page.substring(0, at) + plainDashes(edit.replace()) + page.substring(at + edit.find().length());
+        String body = page.substring(0, at) + PlainDashes.in(edit.replace()) + page.substring(at + edit.find().length());
         // The whole page and not the replacement alone, which could complete a link begun outside it.
         if (!new KnownAddresses(repositoryUrl, readme, page).areAllIn(body)) {
             log.warn("Curator dropped an About page edit: it has an unknown address");
             return Optional.empty();
         }
         return Optional.of(body);
-    }
-
-    /** The owner's rule for the site's text (CLAUDE.md, "No typographic dashes"), held here as well as asked for. */
-    static String plainDashes(String text) {
-        return text.replaceAll("\\h*[\\u2014\\u2015]\\h*", " - ").replaceAll("[\\u2010-\\u2013\\u2212]", "-");
     }
 
     private static String lower(String text) {
