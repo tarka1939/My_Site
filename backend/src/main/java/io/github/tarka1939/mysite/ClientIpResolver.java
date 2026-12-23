@@ -360,9 +360,11 @@ public class ClientIpResolver {
             // reachable from one env-var typo. Rejected separately from the range check below
             // because the range check's message ("outside 0-32") would read as though 0 were fine.
             //
-            // Note an IPv4 /0 is NOT inert on this IPv6-only host: Spring Security's
-            // IpAddressMatcher matches 0.0.0.0/0 against IPv6 peers too, so an operator reasoning
-            // "we only speak v6, a v4 /0 can't match anything" would be wrong.
+            // This does not depend on which family a /0 is written in. Spring Security 7.1.0 and
+            // 7.1.1 matched across families, so 0.0.0.0/0 matched IPv6 peers too and "we only
+            // speak v6, a v4 /0 can't match anything" was wrong then. 7.1.3 restores
+            // IpAddressMatcher's documented contract that a matcher answers only for its own
+            // family (#352), but a /0 still trusts every caller of that family.
             if (prefixLength == 0) {
                 throw new IllegalStateException(
                     "app.forwarded-headers.trusted-proxies must name specific proxies, never a /0 block "

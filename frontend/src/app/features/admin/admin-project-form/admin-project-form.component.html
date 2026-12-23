@@ -122,22 +122,30 @@
       </p>
     </div>
 
-    <!-- Featured (#88). Laid out like Published above, and with no message slot for the same
-         reason: a checkbox cannot be filled in wrongly. The public site shows no marker for it, so
-         the hint is the only place that says what it does. -->
-    <div class="field field--checkbox">
-      <div class="checkbox-row">
-        <input
-          id="project-featured"
-          type="checkbox"
-          formControlName="featured"
-          aria-describedby="project-featured-hint"
-        />
-        <label for="project-featured">{{ labels.featured }}</label>
-      </div>
-      <p id="project-featured-hint" class="field-hint">
-        Pins this project to the top of the public project list. Visitors see no label for it.
+    <!-- The repository (#356). What a GitHub push and a proposal find this project by, so it stops
+         either from making a second one beside it. -->
+    <div class="field">
+      <label for="project-repo">{{ labels.repoFullName }}</label>
+      <input
+        id="project-repo"
+        type="text"
+        formControlName="repoFullName"
+        placeholder="owner/name"
+        autocapitalize="none"
+        spellcheck="false"
+        [attr.aria-describedby]="
+          repoFullNameError() ? 'project-repo-hint project-repo-error' : 'project-repo-hint'
+        "
+        [attr.aria-invalid]="repoFullNameError() ? 'true' : null"
+      />
+      <p id="project-repo-hint" class="field-hint">
+        Optional. Links this project to its repository, so a push or a proposal updates this project
+        instead of adding a new one. The site does not show it, but the public API does once the
+        project is published, so leave out a repository whose name is private.
       </p>
+      @if (repoFullNameError(); as message) {
+        <p id="project-repo-error" class="field-error" role="alert">{{ message }}</p>
+      }
     </div>
 
     <fieldset class="period">

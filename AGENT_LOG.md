@@ -309,6 +309,37 @@ Copy this block per entry:
 
 <!-- Add entries below, most recent first -->
 
+## 2026-12-23 - Guest helper and curator: a form nothing submitted, and an edit a draft could undo
+
+Two mistakes from Phases 7f and 7g, one caught by a test and one by the cold review.
+
+**A submit handler that never ran (#362).** The question box had `<form (ngSubmit)="ask()">` around a single `[formControl]`, with no `[formGroup]`. `ngSubmit` is an output of the form group directive, so without one it is a listener for an event nothing fires. The build and the lint were both green. The component's specs caught it, because they submit through the DOM (`src/testing/zoneless.ts`). Had they called `component['ask']()`, all of them would have passed on a form that did nothing.
+
+**A draft that could undo the owner's edit (#360, PR #361).** The curator read the About page, waited for Claude, and filed its draft. The inbox recorded the page as it was at filing, not as Claude had seen it. An edit made during the call was therefore missing from the draft, and the staleness check, which exists for exactly this, saw nothing wrong. The cold review found it by reading. The fix reads the site again after the call.
+
+**Takeaway for next time:**
+- **A snapshot taken for a later comparison has to be the one the work was done from.** Taken at the end, it compares the present with itself.
+- **A slow call in the middle of a read and a write is a race,** even with one user.
+
+## 2026-12-22 - Dispatched session: a contract promise the filter chain could not keep (#356, PR #357)
+
+**Task given:** Let content changes reach the site from outside, with the owner approving each one.
+
+**Agent(s) used:** One session (Opus) wrote the decision record, the contract, the backend and the frontend, in that order. A second session then gave the PR a cold review.
+
+**What went wrong (be specific):** Four things. The review found the last three.
+
+1. The first draft of the contract said `POST /proposals` answers 404 while the feature is off, copied from analytics. Analytics permits its paths to everyone, so the dispatcher gets to say 404. This path is guarded by a key, and with the feature off no key is valid, so the caller can only ever get a 401.
+2. The review page ticked "Publish on the site" in advance, although the decision record calls publishing the admin's tick. It also showed a repository only when the proposal changed it. Approving text for a draft that GitHub sync had made would have put the repository's name in the public API, where nothing can clear it, without the page saying so.
+3. A proposal went stale when any curated field changed. Marking a project as featured would have made every pending text change for it unusable, though those fields keep their live values anyway.
+4. "One entry, not thirty" was false for a new project: nothing superseded a proposal that had no project id, even for the same repository.
+
+**How it was caught:** The first by reading `SecurityConfig` before writing the controller. The others by the cold review, from the code. No test would have failed on any of them: the frontend spec asserted the ticked box, and the staleness test changed a named and an unnamed field together.
+
+**Fix applied:** The contract says 401, and `ProposalDisabledIntegrationTest` pins it. The row lock behind "approve once" was checked by deleting it: eight simultaneous approvals of one new project then all succeeded, and the test failed. For the rest: the box starts unticked, the page names the repository whenever approving could expose it, staleness compares only the fields being written, and a proposal for a new project supersedes on source and repository.
+
+**Takeaway for next time:** A sentence copied from a neighbouring endpoint carries that endpoint's security rule with it. Check the rule before the sentence. And read the finished code against each numbered point of the decision record: three of the four were a point the code did not keep, or kept too broadly.
+
 ## 2026-11-25 - Dispatched session: a comparison run only where nothing could differ (#339, PR #341)
 
 **Task given:** Make the admin messages list fit a phone, on the model of #312's stacked project list.
@@ -1776,7 +1807,10 @@ about "a silent downgrade to the exposure this allowlist exists to prevent", and
 that same reading across to the CIDR notation for the same idea. Review measured the consequence on
 the real matcher instead of reasoning about it: `0.0.0.0/0` matches IPv6 peers, so "we are IPv6-only,
 a v4 /0 is inert" would have been wrong. There is now a test driving `IpAddressMatcher` directly to
-record that.
+record that. (Update 2026-12-13, #352: that held for Spring Security 7.1.0 and 7.1.1, the versions
+this project ran, against the class's own documented contract, and 7.1.3 restores the contract. The test was replaced by one
+that holds `ClientIpResolver` to it; the `/0` refusal stands, since a `/0` still trusts every
+caller of its own family.)
 
 **Fix applied:**
 

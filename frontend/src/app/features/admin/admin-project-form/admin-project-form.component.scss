@@ -109,11 +109,32 @@ fieldset {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  // A fieldset is never narrower than its content by default (`min-inline-size: min-content`), so
+  // on a 320px phone the Links fieldset ran past the form and made the edit page 520px wide (#345).
+  // Zero lets it take the form's width like any other block; what is inside wraps or shrinks
+  // instead.
+  min-inline-size: 0;
 }
 
 // Date inputs have a fixed intrinsic width; stretching them across the fieldset just looks broken.
 .period .field input {
   align-self: flex-start;
+}
+
+// At 200% text a date input is 314px wide, and on a 320px phone the whole form is 256px, so no
+// layout holds one without shrinking the reader's text. Capping the input's width was tried and hid
+// the year, even while it was being typed: Chrome does not scroll a date input's own text. So the
+// date keeps its width and its field scrolls sideways by itself, rather than the page (#345).
+// Wherever a date fits, which at normal text size is every width, there is nothing to scroll.
+// The field, not the fieldset, is the scroller: only a scroller's own flex items have its end
+// padding counted in how far it scrolls, and the scroller would otherwise cut the focus ring (2px,
+// offset 2px) at its edges. Its padding gives the ring room, and reaches across the fieldset's own
+// 1rem so that as much of the date shows before scrolling as when the fieldset scrolled. The
+// margin keeps the field in place.
+.period .field {
+  overflow-x: auto;
+  padding: 4px 1rem;
+  margin: -4px -1rem;
 }
 
 // One row of inputs plus, underneath it, whatever that row has to say for itself.
@@ -123,13 +144,21 @@ fieldset {
   gap: 0.25rem;
 }
 
+// On a wide screen a row is one line, its inputs in equal shares. Where they do not fit side by side
+// at 10rem each, as on a phone, the row wraps: a link's label takes a line, its URL and Remove the
+// next, and at 200% text Remove a third (#345). The gap between those lines is half the gap between
+// rows, so a link's lines still read as one link.
 .repeatable-row {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
   align-items: center;
 
   input {
-    flex: 1;
+    flex: 1 1 10rem;
+    // A flex item will not shrink below an input's intrinsic width without this, and at 200% text
+    // that width is more than a phone's line.
+    min-width: 0;
   }
 
   button {
@@ -150,14 +179,10 @@ fieldset > button {
   color: inherit;
 }
 
+// The rest of Save's look is the global `button[type='submit']` rule in styles.scss. This file
+// repeated it until #345 took it over this stylesheet's 2kB budget.
 button[type='submit'] {
   align-self: flex-start;
-  padding: 0.5rem 1.25rem;
-  border: none;
-  border-radius: 0.25rem;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  cursor: pointer;
 }
 
 button:disabled {

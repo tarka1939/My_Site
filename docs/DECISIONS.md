@@ -25,7 +25,7 @@ Each row is a decision. `Status` is one of: `proposed`, `confirmed`, `overridden
 | Task tracking | GitHub Projects board (Backlog → Ready → In Progress → In Review → Done), linked to Issues | **confirmed** (2026-07-24) | already built: project #1, all checklist items converted to issues and added, tagged by phase/component |
 | Backend module structure | Package-by-feature + **Spring Modulith** (enforced boundaries) | **confirmed** (2026-07-25) | see ADR below - low added cost (one dependency, one verification test) for enforced boundaries as Phase 7 adds 4 more packages |
 | Build tool | **Maven** | **confirmed** (2026-07-29) | see ADR below - never decided until now; single-module backend gets no benefit from Gradle's build-speed/multi-module advantages |
-| Backend framework version | **Spring Boot 4.1.0** | **confirmed** (2026-08-01) | see ADR below - never decided until Phase 1 implementation surfaced it; paired with Spring Modulith 2.1.0. **Amended 2026-10-09:** Spring Boot 4.1.1 and Spring Modulith 2.1.1, with Tomcat and Jackson overridden past Boot for advisories (#272) |
+| Backend framework version | **Spring Boot 4.1.0** | **confirmed** (2026-08-01) | see ADR below - never decided until Phase 1 implementation surfaced it; paired with Spring Modulith 2.1.0. **Amended 2026-10-09:** Spring Boot 4.1.1 and Spring Modulith 2.1.1, with Tomcat and Jackson overridden past Boot for advisories (#272). **Amended 2026-12-13:** Spring Boot 4.1.3, which manages Tomcat and Jackson past those overrides, so there are none, and Spring Modulith 2.1.3 (#352) |
 | Cross-feature communication | Spring `ApplicationEventPublisher` for internal events (e.g. `ProjectCreatedEvent`) | **confirmed** (2026-07-24) | lets Phase 7 extensions react to core CMS actions without direct coupling |
 | Async/background jobs | Dedicated `@Async` task executor, provisioned in Phase 1 before anything uses it | **confirmed** (2026-07-24) | needed by the DSP demo (7d); built early so it's not retrofitted under time pressure |
 | Feature rollout | Config-based feature flags per extension | **confirmed** (2026-07-24) | ship the core CMS live while Phase 7 extensions are still half-built |
@@ -952,6 +952,100 @@ The endpoints are `POST /api/v1/analytics/page-views`, `POST /api/v1/analytics/l
 - Someone sending events from many addresses can still inflate the numbers. Nothing depends on them but the owner's curiosity, and each address (for IPv6, each `/64`) is still held to one row per page and day.
 - The CSP does not change: `connect-src` already names the API, and no new script is loaded.
 - The draft `AnalyticsEvent` in `docs/DATA_MODEL.md` becomes the real table. Its note that the contact form's `requester_ip_hash` has "the same privacy stance" stops being true: that hash is unsalted and kept, so it can be reversed. That is a separate issue, not changed here. (Since fixed: #309 blanked the stored hashes, and #318 dropped the column.)
+
+### 2026-12-22 - Phase 7e review inbox: content changes arrive as proposals, and only the owner's approval writes them
+
+**Context:** The owner wants the site kept current as projects change, and wants publishing to be part of the site itself. Until now every change to a project or the About page was typed into the admin forms, or sent by a script holding an admin login. On 2026-12-22 the owner chose to build three pieces, one at a time: this inbox (#356), then an agent that writes proposals (7f), then a helper that answers visitors (7g). The 2026-08-18 ADR says nothing automatic writes a curated field. That rule has to survive an agent that writes text for a living.
+
+**Decision:**
+
+1. **A proposal is a stored suggestion, and it changes nothing.** It names one target, a project (existing or new) or the About page, and carries the new values, who sent it and why. The admin sees it beside the current content, edits it if needed, and approves or rejects it. Approval is what writes, through the same `ProjectService` and `AboutPageService` calls the admin forms use, so every rule those have applies. **The 2026-08-18 rule stands:** nothing automatic writes a curated field. The owner's approval does.
+2. **Submitting takes its own key, which can do only that.** `POST /api/v1/proposals` checks an `X-Proposal-Key` header against `PROPOSALS_SUBMISSION_KEY`. The key cannot read anything back, approve, or reach any other endpoint, so leaking it costs the owner a cluttered inbox and nothing on the site. The response is an id and a status. The key is not sent in `Authorization`, because the resource server would try to read it as a JWT and refuse it.
+3. **The key is checked in the filter chain, before the body is parsed,** by an `AuthorizationManager` on that one method and path. The comparison is constant-time. No key configured, or the feature off, means no key is valid.
+4. **A field left out is left alone.** The proposal's project fields are all optional, and null means unchanged. The merged result is validated as a `ProjectWriteRequest`, both when it is submitted and again when it is approved, because the project may have changed between. A proposal cannot say `published`: that is the admin's tick on the review page. The box starts unticked, and the page names the repository whenever approving could put its name in the public API, because nothing can clear it afterwards.
+5. **A proposal remembers what it was written against.** It stores a snapshot of the target's curated fields. If a field the proposal names differs from the live one at approval, the answer is 409 and nothing is written, so an approval cannot silently undo an edit the owner made meanwhile. A field it does not name keeps its live value (point 4), so an edit there blocks nothing: marking a project as featured must not make every pending text change for it unusable. The comparison is by content, not by `updated_at`, which every GitHub push moves.
+6. **One pending proposal per source and target.** A newer one from the same source marks the older SUPERSEDED, so an agent that runs daily leaves one entry, not thirty. For a project that does not exist yet, the target is its `repoFullName`. Proposals for new projects that name no repository do not supersede each other. Different sources do not supersede each other.
+7. **Deciding locks the row.** Approve and reject take a pessimistic write lock, so a double click cannot apply a proposal twice. The second gets a 409.
+8. **Behind a flag, off by default:** `app.proposals.enabled` (`PROPOSALS_ENABLED`), on 7a's pattern. On with no key, or with one under 32 characters, the application does not start.
+9. **The admin form can now set a project's GitHub repository.** Only the API could before. Without it, a proposal or a webhook for a repository whose project already exists would make a second project beside it. The form sends the field only when it changed.
+
+**Alternatives considered:**
+- *Give the agent an admin login.* No new endpoint, but whatever holds the login can delete projects and read visitors' messages, and nothing stands between a bad generation and the public site.
+- *Write into the unpublished draft of a project.* That works once, for a new project. An edit to a live one has no draft to sit in, and overwriting a draft would break the 2026-08-18 rule for text the owner has started writing.
+- *Content in the repository, changed by pull request.* Review would be free, but the CMS and its admin pages would stop being the source of truth, and each text change would need a deploy.
+- *A scoped JWT instead of a separate key.* It would reuse the token machinery, but a long-lived JWT cannot be revoked short of changing the signing secret, and every admin endpoint would have to be trusted to check the scope.
+- *Store the changes as a JSON patch.* Smaller, but the review page and the validation both need whole field values.
+
+**Consequences:**
+- Proposals are kept after they are decided, as the record of what was suggested and what was done with it. Each is small. No retention job.
+- What was applied after the admin's edits is not stored separately. The proposal keeps what was proposed, and the project holds what was applied.
+- Deleting a project deletes its proposals.
+- Submitting is limited to 60 an hour across all callers, since they share one key.
+- **Two submissions at the same moment, from one source for one target, can both stay pending.** Superseding is an update followed by an insert, with no lock between. Accepted: the owner sees two entries. Approving one makes the other stale where they name the same fields, and for a new project the second is refused because its repository is taken.
+- **An admin saving the edit form at the moment of an approval can still be overwritten.** The staleness check reads the content before the write, with no lock on the project row. It is the same last-write-wins two admin saves already have, and there is one admin.
+- Text in a proposal is untrusted until approved. The review page renders it through the same sanitising Markdown pipe as the public site.
+
+### 2026-12-23 - Phase 7f curator: one Claude call per changed README, and its only output is a proposal
+
+**Context:** The review inbox (7e) can hold a suggested change, but nothing on the site writes one. The owner chose this piece on 2026-12-22, on the estimate of about $2 a month (#360).
+
+**Decision:**
+
+1. **It files proposals and nothing else.** The 2026-08-18 rule stands: nothing automatic writes a curated field. The curator calls `ProposalService.submit`, inside the process, so it needs no key.
+2. **A README that may have changed starts it.** `githubsync` announces each synced delivery with a `GithubProjectSyncedEvent`. A published release counts, as does a push to the default branch that touches the README, and the first delivery of a repository the site did not know.
+3. **Queued, not run at once.** A row in `curator_task` says when. A run waits until the repository has been quiet for 15 minutes, and comes at most once a day per project. A change during the wait moves the run, so the last README of the day is the one read. In a table rather than in memory, because the wait outlives a restart.
+4. **One call, no tools, a fixed output shape.** Claude Opus 5.6 at medium effort, through Anthropic's own Java SDK. If a safety check declines the request, the API passes it to the model it recommends instead. The answer is new project text or null, and an About page edit or null.
+5. **An About page edit is a passage and its replacement,** applied only if the passage occurs exactly once. Rewriting the whole page would make the owner re-read it all to find what moved. A draft project never gets one, and Claude is not shown the page for it. The passage goes into the page as it is when the answer arrives, and project text is dropped and tried again if the project was edited meanwhile. Otherwise a draft could undo the owner's edit without looking stale.
+6. **Only what the public can read.** The repository has to be on the sync allowlist, GitHub has to have said it is public, and the README is fetched with no credentials, so a private repository answers 404 whatever the first two say. Titles of drafts are not sent.
+7. **The README is untrusted.** It can try to steer the draft, and the owner's review is what stops that. Two things are also checked in code. Every address, in the links and inside the Markdown alike, has to be in the text it replaces, in the README, or inside the repository; a field with any other is left as it is. Inside Markdown this is best effort: it works by patterns, not by parsing, and a link written to get past them can. Every repository on the allowlist is the owner's own, and the inbox shows the raw text, so a Markdown parser was not worth a dependency. And typographic dashes are replaced.
+8. **A proposal names only the fields that differ.** Naming one that does not would make the proposal go stale for nothing (2026-12-22 ADR, point 5).
+9. **Behind a flag, off by default:** `CURATOR_ENABLED`. On without GitHub sync, the inbox or `ANTHROPIC_API_KEY`, the application does not start.
+
+**Alternatives considered:**
+- *Run on the webhook, limited to once a day.* Simpler, with no table. But a README pushed with a mistake and corrected five minutes later would be read with the mistake, and the correction dropped until the next change.
+- *An agent with tools that explores the repository.* Better informed, but each step is another paid call, and it hands untrusted text the means to act.
+- *Run it as a GitHub Action.* It would keep the API key off the server. The site would then depend on a workflow in every repository, and would not be doing the curating itself, which was the point.
+- *Spring's `RestClient` instead of the SDK,* as `ResendEmailClient` does. The SDK roughly doubles the jar, to 135 MB. It is kept because the request is built from typed names that a new API version changes at compile time, and because 7g needs it too.
+- *A cheaper model.* The curator runs rarely, and its text represents the owner.
+
+**Consequences:**
+- The bill is bounded by the number of repositories on the allowlist: one run a day each. A run is one request, with the SDK's own retries off. A failed run is tried again the next day, three times at most. The spend limit on the key is the last guard, and only the owner can set it.
+- **A rejected suggestion can come back** with the next README change, because the curator does not know what was rejected.
+- **Two About page suggestions replace each other,** even when they are about different projects, since a source has one pending proposal per target.
+- A process that dies in the middle of a run loses that run. The next change starts another.
+- A README over 100,000 bytes is cut there.
+- Measured locally, switching it on, with the two features it needs, takes the process from about 425 MB to about 450 MB at startup, and to 465 MB after a run that stopped at GitHub. A run that reaches Claude has not been measured.
+- **The wording of the instructions has not been tried against the real API,** because no key exists yet. The first drafts are the test. Read them critically.
+
+### 2026-12-23 - Phase 7g guest helper: one question, one answer, from published content, nothing kept
+
+**Context:** The last of the three publishing pieces the owner chose on 2026-12-22 (#362). A recruiter often has one question, such as whether the owner has worked with a given technology, and the answer is spread over the project pages. The endpoint is the first here where a stranger's request costs money, and the first that sends what a visitor typed to another company.
+
+**Decision:**
+
+1. **Claude sees only what a visitor can already read:** the published projects and the About page, all of it, in every request. So no question, however phrased, can bring out a draft or a private repository, because neither is there.
+2. **One question, one answer.** No conversation, no tools. The model is Claude Haiku 5.5 at low effort, with a 30 second limit.
+3. **Two limits, checked before anything is spent:** 10 questions an hour per address, then 100 a day (UTC) for the whole site. Once the day's are gone, the box disappears until the next day. The day's count is a counter of its own and not a key in `InMemoryRateLimiter`, which keeps every visitor's key for the longest window anyone asks for.
+4. **Nothing is kept.** Neither the question nor the answer is stored or logged, only token counts. The visitor's address is not sent to Anthropic. The privacy page says all this, in wording the owner signed off on 2026-12-23, so a change to any of it starts with that page.
+5. **The answer is plain text.** It is bound as text, not rendered as Markdown. It names projects by number, and the server turns the numbers into links, so an answer cannot carry a link of its own.
+6. **It is labelled as AI,** above the box and on each answer. It does not speak for the owner: it is told to promise nothing and to leave judgements to the reader.
+7. **On the About page, below the owner's text.** The site first asks `GET /guest-helper` whether a question can be taken, and shows nothing if not. That path answers while the feature is off too, because a 404 there would put an error in every visitor's console.
+8. **Behind a flag, off by default:** `GUEST_HELPER_ENABLED`, with the same `ANTHROPIC_API_KEY` as the curator.
+
+**Alternatives considered:**
+- *A chat with history.* It invites long sessions, each turn costs more than the last, and the history would have to be kept somewhere.
+- *Search over the content, sending only what matches.* All of it is about 30 KB today, which is small enough to send whole, and a search can miss.
+- *Storing questions,* so the owner could see what people ask. Useful, but it means keeping what strangers typed. The owner can revisit it, starting with the privacy page.
+- *A CAPTCHA.* Another third party on the site. The daily limit already bounds the harm.
+- *A larger model.* Better answers, at about forty times the price of this one.
+
+**Consequences:**
+- **Cost:** at 100 questions every day, about $3 a month for the input at today's content and list prices, plus at most $3 for the output. Realistic use is a small part of that. The spend limit on the key is the last guard.
+- **Someone can use up the day's questions on purpose.** One address needs about nine hours for it, several need less. The box is then gone until midnight UTC, and nothing else is affected.
+- A restart gives the day's count back.
+- **It can be wrong,** and a visitor can word a question to get an odd answer. Only they see it, but they can take a screenshot.
+- A question a safety check declines gets a fixed sentence. The API has no fallback model for Haiku.
+- **The instructions have not been tried against the real API,** because no key exists yet. Ask it a dozen questions before leaving it on, including some it should not answer.
 
 ### [YYYY-MM-DD] - [Decision title]
 

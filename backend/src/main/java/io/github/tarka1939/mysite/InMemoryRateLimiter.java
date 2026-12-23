@@ -28,12 +28,14 @@ import org.springframework.stereotype.Component;
  * <h2>Key contract: one window per key</h2>
  * A given key must always be passed the same {@code window}. This is not a new constraint
  * introduced by eviction - it has always held: calling one key with a short window prunes away
- * hits that a longer-window call on the same key was still counting. All five current callers
+ * hits that a longer-window call on the same key was still counting. All seven current callers
  * hold to it by namespacing their keys ({@code "login:"}, {@code "password-reset:"},
  * {@code "password-reset-validate:"}, {@code "contact:"}, and analytics' {@code "analytics:"},
- * one window for both event endpoints), and since every key is a prefix plus a fixed-length
- * 64-character hex hash (SHA-256 for the first four, the daily HMAC-SHA256 visitor hash for
- * analytics), keys built from different prefixes differ in length and cannot collide.
+ * one window for both event endpoints, the guest helper's {@code "guest-helper:"}, and the single
+ * fixed key {@code "proposals:submit"}, since
+ * every caller of that endpoint shares one credential). Every other key is a prefix plus a
+ * fixed-length 64-character hex hash (SHA-256, except for the daily HMAC-SHA256 visitor
+ * hash for analytics), so keys built from different prefixes differ in length and cannot collide.
  *
  * <h2>Eviction (issue #78)</h2>
  * A key that is never queried again - a one-time visitor - used to sit in the map for the

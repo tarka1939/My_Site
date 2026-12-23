@@ -2,6 +2,8 @@ package io.github.tarka1939.mysite.githubsync;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +21,7 @@ import tools.jackson.databind.JsonNode;
  * which sync is permitted to write, so no amount of extra data in a payload can widen what a
  * delivery changes.
  *
- * <p>Reads three fields and no more, deliberately. {@code repository.description} is right there
+ * <p>{@link #read} takes three fields and no more, deliberately. {@code repository.description} is right there
  * and is the one field this must never pass on -- the portfolio's prose is hand-written and
  * signed off, and a repository description arriving on {@code Project.description} would destroy
  * it on every push.
@@ -27,6 +29,9 @@ import tools.jackson.databind.JsonNode;
 final class GithubRepositoryPayload {
 
     private static final Logger log = LoggerFactory.getLogger(GithubRepositoryPayload.class);
+
+    private static final Pattern README =
+        Pattern.compile("(?:docs/|\\.github/)?readme(?:\\.[a-z]+)?", Pattern.CASE_INSENSITIVE);
 
     private GithubRepositoryPayload() {
     }
@@ -44,6 +49,38 @@ final class GithubRepositoryPayload {
             readPushedAt(repository.path("pushed_at")),
             repository.path("default_branch").stringValue(null),
             readArchived(repository.path("archived")));
+    }
+
+    /** Whether GitHub says anyone can read the repository. Unsaid counts as private. */
+    static boolean isPublic(JsonNode root) {
+        JsonNode isPrivate = root.path("repository").path("private");
+        return isPrivate.isBoolean() && !isPrivate.booleanValue();
+    }
+
+    /**
+     * Whether the delivery is one after which the README may read differently: a published release,
+     * or a push to the default branch with a commit that touches a README where GitHub looks for
+     * the repository's own (the root, {@code docs/} or {@code .github/}).
+     */
+    static boolean mayChangeReadme(JsonNode root, String eventType) {
+        if ("release".equals(eventType)) {
+            return "published".equals(root.path("action").stringValue(null));
+        }
+        String defaultBranch = root.path("repository").path("default_branch").stringValue(null);
+        if (defaultBranch == null
+            || !("refs/heads/" + defaultBranch).equals(root.path("ref").stringValue(null))) {
+            return false;
+        }
+        for (JsonNode commit : root.path("commits")) {
+            for (String change : List.of("added", "modified", "removed")) {
+                for (JsonNode file : commit.path(change)) {
+                    if (README.matcher(file.stringValue("")).matches()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**

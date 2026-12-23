@@ -109,10 +109,36 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatus.BAD_REQUEST, List.of(new FieldErrorDetail(ex.field(), ex.getMessage())));
     }
 
+    /**
+     * A content proposal wrong in a way its field constraints cannot say, because it depends on
+     * which target it names or on the content it would change (#356). Same body as every other
+     * validation failure.
+     */
+    @ExceptionHandler(InvalidProposalException.class)
+    public ProblemDetail handleInvalidProposal(InvalidProposalException ex) {
+        return validationProblem(
+            HttpStatus.BAD_REQUEST, List.of(new FieldErrorDetail(ex.field(), ex.getMessage())));
+    }
+
+    /** A decision on a proposal that is already decided, or written against content since changed. */
+    @ExceptionHandler(ProposalConflictException.class)
+    public ProblemDetail handleProposalConflict(ProposalConflictException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Conflict");
+        return problem;
+    }
+
     @ExceptionHandler(RateLimitExceededException.class)
     public ProblemDetail handleRateLimitExceeded(RateLimitExceededException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
         problem.setTitle("Too Many Requests");
+        return problem;
+    }
+
+    @ExceptionHandler(GuestHelperUnavailableException.class)
+    public ProblemDetail handleGuestHelperUnavailable(GuestHelperUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        problem.setTitle("Service Unavailable");
         return problem;
     }
 
@@ -212,10 +238,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * The body of every validation failure, whichever of the four handlers above raised it. One
-     * builder, so Bean Validation's two failures, the tag rule's (#148) and the analytics query
-     * parameters' (#59) cannot drift apart: the client branches on this shape without knowing
-     * which one it got.
+     * The body of every validation failure, whichever of the five handlers above raised it. One
+     * builder, so Bean Validation's two failures, the tag rule's (#148), the analytics query
+     * parameters' (#59) and a proposal's (#356) cannot drift apart: the client branches on this
+     * shape without knowing which one it got.
      */
     private static ProblemDetail validationProblem(HttpStatusCode status, List<FieldErrorDetail> errors) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Request failed validation");

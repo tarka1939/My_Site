@@ -53,6 +53,27 @@ app:
     # No other setting goes with it. The salt is generated in memory and never configured, on
     # purpose (the 2026-10-18 ADR): a configured salt would be a stored one.
     enabled: ${ANALYTICS_ENABLED:false}
+  proposals:
+    # Phase 7e's review inbox (#356), under the same flag pattern as the two above. Off here, so
+    # every profile inherits the closed default. While off, no key opens POST /api/v1/proposals and
+    # the admin endpoints 404. The V13 table exists either way, empty.
+    enabled: ${PROPOSALS_ENABLED:false}
+    # The submit-only key callers send in X-Proposal-Key. No default. Ignored while the inbox is
+    # off, and required once it is on: ProposalKeyAuthorizationManager fails startup without it, as
+    # GithubSignatureVerifier does for the webhook secret.
+    submission-key: ${PROPOSALS_SUBMISSION_KEY:}
+  # Phase 7f (#360): drafts proposals when a synced repository changes. Off by default. On, it needs
+  # app.github-sync and app.proposals on as well, and the API key below, or the application does not
+  # start. Each run costs money, so the key's spend limit in the Anthropic Console is the last guard.
+  curator:
+    enabled: ${CURATOR_ENABLED:false}
+  # Phase 7g (#362): answers visitors' questions with Claude. Off by default. On, it needs the API key
+  # below, or the application does not start. Each question costs money: see GuestHelperService's limits.
+  guest-helper:
+    enabled: ${GUEST_HELPER_ENABLED:false}
+  # Only read by a feature that is switched on (the two above). Optional until then.
+  anthropic:
+    api-key: ${ANTHROPIC_API_KEY:}
   cors:
     # Issue #44. Exact origins, comma-separated -- no wildcards, and a wildcard entry fails
     # startup rather than being quietly honoured (SecurityConfig#parseAllowedOrigins). The

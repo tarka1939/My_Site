@@ -14,16 +14,13 @@ import { ProjectWriteRequest } from '../../core/api/model/projectWriteRequest';
  */
 
 /**
- * The label of every write-request field the form has an input for, keyed by the field name the
- * API reports a violation under.
+ * The label of every write-request field the admin has an input for, keyed by the field name the
+ * API reports a violation under. `featured` is the one whose input is not on the form: it is a
+ * column of the projects list, which takes its header from here.
  *
  * `satisfies` against the generated model is what keeps the API side honest: a field added to
- * ProjectWriteRequest in docs/openapi.yaml fails the build here until it is given a label or added
- * to the exclusion, and a key spelled differently from the model's is an excess property.
- *
- * `repoFullName` is the one field excluded. The form does not edit it and the list never sends it,
- * so neither can be rejected over it, and with no input on the form there is no label to borrow --
- * a rejection that named it anyway would get the message alone, like any key not mapped here.
+ * ProjectWriteRequest in docs/openapi.yaml fails the build here until it is given a label, and a key
+ * spelled differently from the model's is an excess property.
  */
 export const PROJECT_FIELD_LABELS = {
   title: 'Title',
@@ -37,7 +34,8 @@ export const PROJECT_FIELD_LABELS = {
   completedOn: 'Completion date',
   links: 'Links',
   images: 'Image URLs',
-} as const satisfies Record<Exclude<keyof ProjectWriteRequest, 'repoFullName'>, string>;
+  repoFullName: 'GitHub repository',
+} as const satisfies Record<keyof ProjectWriteRequest, string>;
 
 /**
  * One input in a link or image row: what the row is called, and what the input holds. The form

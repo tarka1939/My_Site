@@ -1,0 +1,112 @@
+// The About editor's field styling and width (admin-about-form.component.scss), for the same reason:
+// what is judged here is prose.
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 48rem;
+  margin-top: 1.5rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+label,
+dt {
+  font-weight: var(--weight-emphasis);
+}
+
+input[type='text'],
+textarea {
+  padding: 0.5rem;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 0.25rem;
+}
+
+textarea {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-mono);
+  line-height: 1.5;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--color-accent);
+  }
+}
+
+// All of it is the submitter's text, which can hold a word with nowhere to break.
+.reason,
+.meta,
+.now,
+dd {
+  overflow-wrap: anywhere;
+}
+
+.meta,
+.now {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+dl {
+  margin: 0;
+}
+
+dt:not(:first-child) {
+  margin-top: 0.75rem;
+}
+
+dd {
+  margin: 0;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--text-sm);
+}
+
+.notice {
+  max-width: 48rem;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 0.25rem;
+
+  p,
+  ul {
+    margin: 0;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.reject {
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--color-error);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}

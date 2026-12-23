@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.tarka1939.mysite.project.GithubRepositoryMetadata;
 
@@ -95,5 +97,48 @@ class GithubRepositoryPayloadTest {
         assertThat(GithubRepositoryMetadata.class.getRecordComponents())
             .extracting(java.lang.reflect.RecordComponent::getName)
             .containsExactly("repoFullName", "lastPushedAt", "defaultBranch", "archived");
+    }
+
+    /** For the curator (#360), which must not read a repository unless GitHub says anyone can. */
+    @Test
+    void isPublic_onlyWhenTheDeliverySaysSo() {
+        assertThat(isPublic("{\"repository\": {\"private\": false}}")).isTrue();
+        assertThat(isPublic("{\"repository\": {\"private\": true}}")).isFalse();
+        assertThat(isPublic("{\"repository\": {}}")).isFalse();
+        assertThat(isPublic("{\"repository\": {\"private\": \"false\"}}")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"README.md", "readme", "Readme.rst", "docs/README.md", ".github/README.md"})
+    void aPushTouchingTheReadmeOnTheDefaultBranch_mayChangeIt(String file) {
+        assertThat(mayChangeReadme("refs/heads/main", "modified", file)).isTrue();
+        assertThat(mayChangeReadme("refs/heads/main", "added", file)).isTrue();
+        assertThat(mayChangeReadme("refs/heads/feature", "modified", file)).isFalse();
+        assertThat(mayChangeReadme("refs/tags/main", "modified", file)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"src/README.md", "README.md.bak/x", "docs/en/README.md", "NOTREADME.md"})
+    void anotherFile_doesNot(String file) {
+        assertThat(mayChangeReadme("refs/heads/main", "modified", file)).isFalse();
+    }
+
+    @Test
+    void aRelease_countsOnlyWhenItIsPublished() {
+        assertThat(GithubRepositoryPayload.mayChangeReadme(
+            objectMapper.readTree("{\"action\": \"published\"}"), "release")).isTrue();
+        assertThat(GithubRepositoryPayload.mayChangeReadme(
+            objectMapper.readTree("{\"action\": \"edited\"}"), "release")).isFalse();
+    }
+
+    private boolean isPublic(String json) {
+        return GithubRepositoryPayload.isPublic(objectMapper.readTree(json));
+    }
+
+    private boolean mayChangeReadme(String ref, String change, String file) {
+        return GithubRepositoryPayload.mayChangeReadme(objectMapper.readTree("""
+            {"ref": "%s", "commits": [{"%s": ["other.txt"]}, {"%s": ["%s"]}],
+             "repository": {"default_branch": "main"}}
+            """.formatted(ref, change, change, file)), "push");
     }
 }

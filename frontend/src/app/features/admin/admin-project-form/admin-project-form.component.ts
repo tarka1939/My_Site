@@ -42,6 +42,7 @@ import {
   PROJECT_PERIOD_MESSAGES,
   validateProjectPeriod,
 } from '../../../shared/project-period/project-period';
+import { parseTags } from '../../../shared/tag-names/tag-names';
 
 type LinkGroup = FormGroup<{ label: FormControl<string>; url: FormControl<string> }>;
 
@@ -66,22 +67,17 @@ const TAGS_MESSAGES: Record<string, string> = {
   requiredToPublish: 'At least one tag is required to publish',
 };
 
-/**
- * The tag names in the box, as they will be sent. One rule for submit() and for the validator
- * below, so the check judges exactly the list the request carries: "dsp, , " is one tag, and " , "
- * is none -- which `Validators.required` used to accept and the server would then refuse.
- */
-function parseTags(raw: string): string[] {
-  return raw
-    .split(',')
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0);
-}
+const REPO_FULL_NAME_MESSAGES: Record<string, string> = {
+  pattern: 'Write it as owner/name, without the https://github.com/ part',
+  maxlength: 'Repository cannot exceed 255 characters',
+  cannotClear: 'A repository can be changed but not removed. Put the old one back, or name another',
+};
 
 /**
  * A tag is required to publish, not to save (#148). The contract allows an empty `tags` while the
  * project stays a draft -- which is how every webhook-created draft arrives -- and refuses it with a
- * 400 on `tags` when the write would leave the project published.
+ * 400 on `tags` when the write would leave the project published. Judged by the parseTags() that
+ * submit() sends with, so " , " counts as none, which `Validators.required` used to accept.
  *
  * "Would leave it published" is just the checkbox here, because submit() always sends `published`
  * explicitly. The contract's other two cases are both about an *omitted* `published` (a create
@@ -192,6 +188,13 @@ export class AdminProjectFormComponent {
    */
   private readonly publishedControl = this.formBuilder.nonNullable.control(true);
 
+  /**
+   * The repository the loaded project tracks, or empty. submit() sends the box only when it says
+   * something else, and the validator refuses to empty it, because the API reads a missing
+   * `repoFullName` as "leave it as it is" and has no way to clear one (#356).
+   */
+  private loadedRepoFullName = '';
+
   protected readonly form = this.formBuilder.nonNullable.group({
     title: ['', [Validators.required, Validators.maxLength(200)]],
     description: ['', [Validators.required, Validators.maxLength(5000)]],
@@ -202,10 +205,16 @@ export class AdminProjectFormComponent {
     links: new FormArray<LinkGroup>([]),
     images: new FormArray<FormControl<string>>([]),
     published: this.publishedControl,
-    // Whether the project is pinned to the top of the public list (#88). False by default, which
-    // is what POST does with the field omitted, so a new project is never featured by accident.
-    // An edit overwrites it from the loaded project, as it does `published`.
-    featured: [false],
+    repoFullName: [
+      '',
+      [
+        // The contract's pattern, with room for spaces around it, which submit() trims.
+        Validators.pattern(/^\s*[^\s/]+\/[^\s/]+\s*$/),
+        Validators.maxLength(255),
+        (box: AbstractControl<string>) =>
+          this.loadedRepoFullName !== '' && box.value.trim() === '' ? { cannotClear: true } : null,
+      ],
+    ],
   });
 
   /**
@@ -250,6 +259,12 @@ export class AdminProjectFormComponent {
     // No client validators of its own -- this slot exists so a server 400 on startedOn has a home.
     startedOn: computed(() => this.serverError('startedOn')),
     completedOn: computed(() => this.periodError() ?? this.serverError('completedOn')),
+    // The server's half is a 409: another project already tracks this repository.
+    repoFullName: this.controlError(
+      this.form.controls.repoFullName,
+      'repoFullName',
+      REPO_FULL_NAME_MESSAGES,
+    ),
   } satisfies Record<string, Signal<string | null>>;
 
   /**
@@ -281,6 +296,7 @@ export class AdminProjectFormComponent {
   protected readonly tagsError = this.scalarSlots.tags;
   protected readonly startedOnError = this.scalarSlots.startedOn;
   protected readonly completedOnError = this.scalarSlots.completedOn;
+  protected readonly repoFullNameError = this.scalarSlots.repoFullName;
 
   /**
    * Server field errors that no slot on this form claimed, shown together next to Save.
@@ -480,7 +496,10 @@ export class AdminProjectFormComponent {
       return this.projectsApi.getAnyProject({ id }).pipe(
         throwIfEmpty(),
         tap((project) => {
+          // Before the patch, whose validation reads it.
+          this.loadedRepoFullName = project.repoFullName ?? '';
           this.form.patchValue({
+            repoFullName: this.loadedRepoFullName,
             title: project.title,
             description: project.description,
             tags: project.tags.map((t) => t.name).join(', '),
@@ -493,10 +512,6 @@ export class AdminProjectFormComponent {
             // back whatever is in this box -- meaning an edit that never touches the checkbox saves
             // the project exactly as publication found it.
             published: project.published,
-            // Required on every Project too (#88), and round-tripped for the same reason: submit()
-            // sends this box back, so an edit that never touches it leaves the project featured or
-            // not exactly as it was.
-            featured: project.featured,
           });
           // The arrays are empty here because resetForm() ran above, for every load rather than
           // only for a second one -- push without a clear gives a successful reload two of every
@@ -541,6 +556,7 @@ export class AdminProjectFormComponent {
    * clearing it here would let a second save start while the first is in flight.
    */
   private resetForm(): void {
+    this.loadedRepoFullName = '';
     this.form.reset();
     this.form.controls.links.clear();
     this.form.controls.images.clear();
@@ -630,6 +646,7 @@ export class AdminProjectFormComponent {
       return;
     }
 
+    const repoFullName = raw.repoFullName.trim();
     const writeRequest: ProjectWriteRequest = {
       title: raw.title,
       description: raw.description,
@@ -657,15 +674,15 @@ export class AdminProjectFormComponent {
       // `false` because a checkbox happened to start out unticked -- which would be issue #92's
       // blank-form PUT wearing a different hat.
       //
-      // `repoFullName` is the one omitted-means-unchanged field deliberately *not* sent (`featured`
-      // below is sent, for `published`'s reason): this form does not edit it, and omitting it is
-      // what preserves an auto-created draft's link to the repository that made it.
+      // `featured` (#88) is an omitted-means-unchanged field deliberately *not* sent: this form does
+      // not edit it. Omitting it keeps a featured project featured through an edit; it is ticked on
+      // the projects list, and a new project starts without it.
+      //
+      // `repoFullName` is left out too unless the admin changed it. Unlike a checkbox it can be
+      // stale: sync or another tab may have linked the project since this form loaded, and an edit
+      // to the title should not undo that.
       published: raw.published,
-      // Sent explicitly too, for `published`'s reason above: the contract reads an omitted
-      // `featured` on PUT as "leave it as it is" (#88), and this form has the box on screen. The
-      // box starts false on the create route and from the loaded project on the edit route, so an
-      // untouched box sends back exactly what was stored.
-      featured: raw.featured,
+      ...(repoFullName !== this.loadedRepoFullName && { repoFullName }),
     };
 
     this.submitting.set(true);

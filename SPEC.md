@@ -28,6 +28,11 @@ Personal portfolio site (Angular + Spring Boot) that hosts your project portfoli
   - 7c. Custom analytics (privacy-respecting: no fingerprinting, no third-party trackers, hashed/no-store IPs)
   - 7d. Live DSP/audio demo (async, polling or WebSocket response - last in sequence, highest hosting risk)
 
+- [x] Site publishing pieces (Phase 7e-7g, chosen by the owner 2026-12-22, one shipped before the next starts). See `docs/DECISIONS.md`, 2026-12-22:
+  - 7e. Review inbox: a content change arrives as a proposal, and nothing changes on the site until the admin approves it (#356)
+  - 7f. Curator agent: writes proposals for the inbox when a synced repository changes (#360)
+  - 7g. Guest helper: answers visitors' questions from the published content only (#362)
+
 ## Explicit non-goals
 
 - No multi-user support in the initial build - flagged as a possible future extension (basic multi-user support as a proof-of-concept), not implemented in Phase 1-3
@@ -51,6 +56,7 @@ Draft, based on the feature list above - **review and edit these**, they're infe
 5. As a visitor, I want to see a rendered log of what agents got wrong during development, so I can evaluate the multi-agent workflow directly, not just take your word for it.
 6. As the site owner, I want basic privacy-respecting analytics per project, so I can see engagement without third-party trackers.
 7. As a visitor, I want to try a live DSP/audio demo, so I can interact with your signal-processing work directly.
+8. As the site owner, I want content changes written elsewhere to arrive on the site as proposals I can edit, approve or reject, so I can keep the site current without retyping text into forms or giving anything else the right to publish.
 
 ## Auth scope decision
 
@@ -67,11 +73,11 @@ See `docs/DATA_MODEL.md` for the full data model. Core:
 - `ContactMessage`
 - `AdminUser`
 
-Phase 7 extensions add entities of their own (analytics events, GitHub sync records, agent log entries, DSP job records) - see `docs/DATA_MODEL.md`. GitHub sync records (7a) and analytics events (7c) are built; the other two are marked there as inferred and not yet confirmed against actual implementation needs.
+Phase 7 extensions add entities of their own (analytics events, GitHub sync records, agent log entries, DSP job records) - see `docs/DATA_MODEL.md`. GitHub sync records (7a), analytics events (7c), content proposals (7e) and curator tasks (7f) are built; the other two are marked there as inferred and not yet confirmed against actual implementation needs.
 
 ## API contract
 
-The full OpenAPI 3.0 spec lives at `docs/openapi.yaml` (written 2026-07-24, validated against `openapi-spec-validator`). Covers the core endpoints (Project, Tag, Contact, Auth), the About page (#213), Phase 7a's GitHub webhook (`/webhooks/github`), and Phase 7c's analytics (`/analytics/page-views`, `/analytics/link-clicks`, `/admin/analytics`; #58, #59). Endpoints for the remaining Phase 7 extensions, 7b and 7d, are deliberately excluded until each sub-phase starts, since those entities are still draft/unconfirmed (see `docs/DATA_MODEL.md`).
+The full OpenAPI 3.0 spec lives at `docs/openapi.yaml` (written 2026-07-24, validated against `openapi-spec-validator`). Covers the core endpoints (Project, Tag, Contact, Auth), the About page (#213), Phase 7a's GitHub webhook (`/webhooks/github`), and Phase 7c's analytics (`/analytics/page-views`, `/analytics/link-clicks`, `/admin/analytics`; #58, #59), and Phase 7e's review inbox (`/proposals`, `/admin/proposals`; #356), and Phase 7g's guest helper (`/guest-helper`, `/guest-helper/questions`; #362). Endpoints for the remaining Phase 7 extensions, 7b and 7d, are deliberately excluded until each sub-phase starts, since those entities are still draft/unconfirmed (see `docs/DATA_MODEL.md`).
 
 - `docs/openapi.yaml`
 

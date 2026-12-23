@@ -123,6 +123,37 @@ function declarations(body: string): Map<string, string> {
   return map;
 }
 
+// A nested selector applies under every part of its parent's list, and `&` stands for the parent.
+const nest = (parent: string, child: string) =>
+  parent
+    .split(',')
+    .flatMap((p) =>
+      child.split(',').map((c) => (c.includes('&') ? c.replace(/&/g, p.trim()) : `${p.trim()} ${c.trim()}`)),
+    )
+    .join(', ');
+
+/**
+ * Every rule, nested ones too, each with its full selector. An @-rule passes its parent's selector
+ * through. rules() keeps whatever precedes a nested block in its selector, so the parent's
+ * declarations come along; the selector proper is what follows the last of them.
+ */
+const everyRule = (css: string, parent = ''): Rule[] =>
+  rules(css).flatMap((rule) => {
+    const last = normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '');
+    const selector = last.startsWith('@') ? parent : parent ? nest(parent, last) : last;
+    return [{ selector, body: rule.body }, ...everyRule(rule.body, selector)];
+  });
+
+/** A rule's own declarations, without those of the blocks nested in it, however deep. */
+const own = (body: string) => {
+  let flat = body;
+  for (let previous = ''; previous !== flat; ) {
+    previous = flat;
+    flat = flat.replace(/[^{};]*\{[^{}]*\}/g, '');
+  }
+  return declarations(flat);
+};
+
 const globalCss = () => stripComments(readFileSync(REPO_STYLES, 'utf8'));
 
 /**
@@ -643,39 +674,83 @@ describe('the tag chips', () => {
 });
 
 describe.each([
-  { list: 'admin-projects-list', issue: '#312' },
-  { list: 'admin-messages-list', issue: '#339' },
-])('the $list on a phone ($issue)', ({ list }) => {
+  // `flex` names the stacked rules that may make a cell a flex box: a label and its value side by
+  // side, still one block in the stack.
+  { list: 'admin-projects-list', issue: '#312', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
+  { list: 'admin-messages-list', issue: '#339', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
+  { list: 'admin-proposals-list', issue: '#356', stacks: 'table, tbody, tr, td', flex: ['.labelled'] },
+  // The analytics tables name their rows with a th, which stacks with the cells.
+  { list: 'admin-analytics', issue: '#349', stacks: 'table, tbody, tr, th, td', flex: ['td.num'] },
+])('the $list on a phone ($issue)', ({ list, stacks, flex }) => {
   const ADMIN_LIST = join(COMPONENT_ROOT, 'features', 'admin', list);
   const styles = () =>
     stripComments(readFileSync(join(ADMIN_LIST, `${list}.component.scss`), 'utf8'));
   const stacked = () => ruleFor(styles(), '@media (max-width: 40rem)').body;
 
+  // The classes the template puts on a table, thead, tbody, tr, th or td, written out or bound
+  // with [class.x], as the analytics project's row header is with `muted`.
+  const partClasses = () => {
+    const html = readFileSync(join(ADMIN_LIST, `${list}.component.html`), 'utf8');
+    const tags = [...html.matchAll(/<(?:table|thead|tbody|tr|th|td)\b[^>]*>/g)].map((match) => match[0]);
+    return new Set(
+      tags.flatMap((tag) => [
+        ...[...tag.matchAll(/\sclass="([^"]*)"/g)].flatMap((match) => match[1].split(/\s+/)),
+        ...[...tag.matchAll(/\[class\.([\w-]+)\]/g)].map((match) => match[1]),
+      ]),
+    );
+  };
+
+  /**
+   * Every rule in `css`, nested ones too, that reaches a part of the table, with the parts of its
+   * selector list that do. A part is reached when the last compound of a selector names a table
+   * element, or one of the template's classes on one. A pseudo-element is a box of its own.
+   */
+  const reachingParts = (css: string) => {
+    const classes = partClasses();
+    const reaches = (part: string) => {
+      const subject = part.split(/[\s>+~]+/).pop() ?? '';
+      return (
+        !subject.includes('::') &&
+        (/^(table|thead|tbody|tr|th|td)\b/.test(subject) ||
+          [...subject.matchAll(/\.([\w-]+)/g)].some(([, name]) => classes.has(name)))
+      );
+    };
+    return everyRule(css)
+      .map((rule) => ({ ...rule, parts: rule.selector.split(',').map((part) => part.trim()).filter(reaches) }))
+      .filter((rule) => rule.parts.length > 0);
+  };
+
   it('stacks the rows and cells', () => {
-    const decls = declarations(ruleFor(stacked(), 'table, tbody, tr, td').body);
+    const decls = declarations(ruleFor(stacked(), stacks).body);
     expect(decls.get('display')).toBe('block');
 
-    // And no later rule on the same elements puts a table back together.
-    for (const rule of rules(stacked())) {
-      if (rule.selector.split(',').some((part) => /^(table|tbody|tr|td)\b|\s(tr|td)\b/.test(part.trim()))) {
-        expect(declarations(rule.body).get('display') ?? 'block', rule.selector).toBe('block');
+    // And no other stacked rule on a part of the table puts the table back together, lays a row's
+    // cells side by side again, or takes a box out of the stack: a cell with `display: none` or
+    // `contents` can leave the accessibility tree, and the cells after it would take the wrong
+    // column's header. Flex only where every part the rule reaches is one the list names.
+    const reaching = reachingParts(stacked());
+    expect(reaching.map((rule) => rule.selector)).toContain(normaliseSelector(stacks));
+    for (const rule of reaching) {
+      const display = own(rule.body).get('display')?.replace(/\s*!important$/, '');
+      if (display !== undefined) {
+        const allowed = rule.parts.every((part) => flex.includes(part)) ? ['block', 'flex'] : ['block'];
+        expect(allowed, rule.selector).toContain(display);
       }
     }
   });
 
   it('keeps the header row in the accessibility tree, off screen rather than removed', () => {
     // In the stacked layout a screen reader gets each value's column name from the header row
-    // alone, since the visible labels are aria-hidden. `display: none` or `visibility: hidden` on
-    // any part of the table's structure would take every name away, and the DOM would not change.
-    // The rules outside the media block apply in that layout too.
-    const structural = [...rules(styles()), ...rules(stacked())].filter((rule) =>
-      rule.selector.split(',').some((part) => /^(table|thead|tbody|tr|th)\b/.test(part.trim())),
-    );
-    expect(structural.length).toBeGreaterThan(0);
+    // alone, since the visible labels are aria-hidden. Hiding any part of the table, a cell
+    // included, would take names away or give the cells after it the wrong ones, and the DOM would
+    // not change. The rules outside the media block apply in that layout too, and are read here
+    // with it.
+    const structural = reachingParts(styles());
+    expect(structural.map((rule) => rule.selector)).toContain(normaliseSelector(stacks));
     for (const rule of structural) {
-      const decls = declarations(rule.body);
+      const decls = own(rule.body);
       // Matched at the start, so `!important` cannot hide a match.
-      expect(decls.get('display') ?? '', rule.selector).not.toMatch(/^none\b/);
+      expect(decls.get('display') ?? '', rule.selector).not.toMatch(/^(none|contents)\b/);
       expect(decls.get('visibility') ?? '', rule.selector).not.toMatch(/^(hidden|collapse)\b/);
     }
     // Off screen: without the clip, the headers are drawn over the first block.
@@ -741,6 +816,134 @@ describe('what a visitor typed, on the admin message pages (#339)', () => {
   it('keeps its line breaks in the message body, and still wraps there', () => {
     const body = declarations(ruleFor(styles('admin-message-detail'), '.message-body').body);
     expect(body.get('white-space')).toBe('pre-wrap');
+  });
+});
+
+describe('the admin project form and analytics on a phone (#345)', () => {
+  // The project form was 520px wide on a 320px phone at normal text size: a fieldset is never
+  // narrower than its content by default, and a link's row of inputs would neither wrap nor shrink.
+  // At 200% text the date inputs and the analytics notice's code widened their pages too. jsdom
+  // performs no layout, so only the declarations can be checked here; the widths were measured in a
+  // browser.
+  const styles = (component: string) =>
+    stripComments(
+      readFileSync(
+        join(COMPONENT_ROOT, 'features', 'admin', component, `${component}.component.scss`),
+        'utf8',
+      ),
+    );
+  const form = () => styles('admin-project-form');
+  // rules() keeps whatever precedes a nested block in its selector, so the parent's declarations
+  // come along. The selector proper is what follows the last of them.
+  const nestedRule = (body: string, selector: string): Rule => {
+    const match = rules(body).find(
+      (rule) => normaliseSelector(rule.selector.split(/[;}]/).pop() ?? '') === selector,
+    );
+    expect(match, 'no nested rule found for selector: ' + selector).toBeDefined();
+    return match!;
+  };
+
+  it("lets the form's fieldsets shrink to the form", () => {
+    expect(declarations(ruleFor(form(), 'fieldset').body).get('min-inline-size')).toBe('0');
+  });
+
+  it('wraps a link row where its inputs do not fit side by side, and lets them shrink', () => {
+    const row = ruleFor(form(), '.repeatable-row').body;
+    expect(declarations(row).get('flex-wrap')).toBe('wrap');
+    const input = declarations(nestedRule(row, 'input').body);
+    // A basis of 0, as `flex: 1` had, never wraps: the inputs squeeze to a few characters instead.
+    expect(input.get('flex')).toBe('1 1 10rem');
+    expect(input.get('min-width')).toBe('0');
+  });
+
+  it('scrolls a date field by itself where the date does not fit, rather than cutting the date short', () => {
+    const field = declarations(ruleFor(form(), '.period .field').body);
+    expect(field.get('overflow-x')).toBe('auto');
+    // Room for the focus ring (2px at a 2px offset) above and below, and the fieldset's own 1rem
+    // across, so the scroller shows as much of the date as the fieldset's whole width would.
+    expect(field.get('padding')).toBe('4px 1rem');
+    expect(field.get('margin')).toBe('-4px -1rem');
+  });
+
+  it('caps the width of no rule that can reach a date input', () => {
+    // A width cap fits the date input too, but hides the year, even while it is typed. Every rule
+    // counts, nested ones and those in a media query too, and a subject of `input` with anything
+    // after it. Checkboxes and the link and image rows' inputs are not dates.
+    // `:not(...)` is set aside before looking for a checkbox: `input:not([type='checkbox'])`
+    // reaches the date inputs.
+    const reachesADate = (part: string) =>
+      /(^|[\s>+~])input(\[[^\]]*\]|:[\w-]+(\([^)]*\))?)*$/.test(part) &&
+      !/checkbox|\.repeatable-row/.test(part.replace(/:not\([^)]*\)/g, ''));
+
+    const reaching = everyRule(form()).filter((rule) =>
+      rule.selector.split(',').some((part) => reachesADate(part.trim())),
+    );
+    expect(reaching.map((rule) => rule.selector)).toContain('.period .field input');
+    const caps = ['width', 'max-width', 'inline-size', 'max-inline-size'];
+    for (const rule of reaching) {
+      const decls = own(rule.body);
+      expect(caps.filter((name) => decls.has(name)), rule.selector).toEqual([]);
+    }
+  });
+
+  it("leaves Save's look to the global rule, which must therefore keep it", () => {
+    expect([...declarations(ruleFor(form(), "button[type='submit']").body).keys()]).toEqual([
+      'align-self',
+    ]);
+    const global = declarations(ruleFor(globalCss(), "button[type='submit']").body);
+    expect(global.get('background')).toBe('var(--color-accent)');
+    expect(global.get('color')).toBe('var(--color-on-accent)');
+    expect(global.get('padding')).toBe('0.5rem 1.25rem');
+    expect(global.get('border')).toBe('none');
+  });
+
+  it('breaks the code in the analytics notice where it does not fit', () => {
+    const code = declarations(ruleFor(styles('admin-analytics'), 'code').body);
+    expect(code.get('overflow-wrap')).toBe('anywhere');
+  });
+});
+
+describe('the analytics counts on a phone (#349)', () => {
+  // The stacked layout's rules that the analytics tables do not share with the two lists, which the
+  // describe.each above checks for all three. jsdom performs no layout, so only the declarations
+  // can be checked here; the widths were measured in a browser.
+  const css = () =>
+    stripComments(
+      readFileSync(
+        join(COMPONENT_ROOT, 'features', 'admin', 'admin-analytics', 'admin-analytics.component.scss'),
+        'utf8',
+      ),
+    );
+  const stacked = () => ruleFor(css(), '@media (max-width: 40rem)').body;
+  const stackedRule = (selector: string) => declarations(ruleFor(stacked(), selector).body);
+
+  it('keeps every number at the right edge, under its name where the two do not fit', () => {
+    const count = stackedRule('td.num');
+    expect(count.get('display')).toBe('flex');
+    expect(count.get('flex-wrap')).toBe('wrap');
+    // Not space-between, which puts a number alone on its line at the left.
+    expect(count.get('justify-content')).toBe('flex-end');
+    // The name takes the line's free space, so on a line of its own it stays at the left.
+    expect(stackedRule('.cell-label').get('margin-right')).toBe('auto');
+    // The bar takes what the name and the number leave.
+    expect(stackedRule('.bar-cell').get('flex')).toBe('1');
+  });
+
+  it("indents a link's count as far as its name", () => {
+    // The name's indent is the table's, from the rule outside the media query.
+    const indent = declarations(ruleFor(css(), '.link-row th').body).get('padding-left');
+    expect(indent).toBeDefined();
+    const linkRow = ruleFor(stacked(), '.link-row').body;
+    expect(declarations(ruleFor(linkRow, 'td').body).get('padding-left')).toBe(indent);
+  });
+
+  it("gives a link's empty Views cell no room", () => {
+    // The template keeps that cell empty, so :empty matches it; the component spec checks that.
+    expect(stackedRule('td:empty').get('padding')).toBe('0');
+  });
+
+  it('breaks a long row name rather than widen the page', () => {
+    expect(stackedRule('tbody th').get('overflow-wrap')).toBe('anywhere');
   });
 });
 
