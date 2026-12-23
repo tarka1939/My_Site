@@ -15,7 +15,10 @@ import { ProjectsService } from '../../../core/api/api/projects.service';
 import { Project } from '../../../core/api/model/project';
 import { ProjectWriteRequest } from '../../../core/api/model/projectWriteRequest';
 import { ApiProblem } from '../../../core/http/api-problem';
-import { projectFieldName } from '../../../shared/project-field-labels/project-field-labels';
+import {
+  PROJECT_FIELD_LABELS,
+  projectFieldName,
+} from '../../../shared/project-field-labels/project-field-labels';
 
 const PAGE_SIZE = 20;
 
@@ -34,11 +37,13 @@ const COLUMN = {
   title: 'Title',
   status: 'Status',
   tags: 'Tags',
+  // The name a rejected write gives the field too.
+  featured: PROJECT_FIELD_LABELS.featured,
   actions: 'Actions',
 } as const;
 
-/** A publish or unpublish the server refused, and the project it was for. */
-interface PublishFailure {
+/** A change made from this list that the server refused, and the project it was for. */
+interface RejectedChange {
   /** Which project, so the message can link straight to its edit form. */
   projectId: string;
   title: string;
@@ -46,20 +51,21 @@ interface PublishFailure {
 }
 
 /**
- * The body that flips one project's publication and changes nothing else.
+ * The body that changes one project's `published` or `featured` and nothing else.
  *
  * There is no PATCH in the contract: PUT /projects/{id} takes a ProjectWriteRequest and is a
  * **full replacement**, so a body carrying only `published` would clear the title, description,
  * tags, links, images and both dates. Every curated field is therefore copied back out of the row
- * the list is already holding -- that is what makes this a publication change rather than issue
+ * the list is already holding -- that is what makes this a one-field change rather than issue
  * #92's blank-form PUT arriving through a different button.
  *
- * `repoFullName` and `featured` (#88) are deliberately *not* sent. Omitted means "leave it as it
- * is" for both (see ProjectWriteRequest in docs/openapi.yaml), which is exactly right here:
- * publishing is not a statement about which repository a project tracks or where it sits on the
- * public list, and re-sending a value the list happens to hold is one more thing that can be
- * stale. Leaving `featured` out is what keeps a click on Publish from un-featuring a project, even
- * one featured in another tab since this list loaded. The GitHub-authoritative fields --
+ * `repoFullName`, and whichever of `published` and `featured` (#88) is not being changed, are
+ * deliberately *not* sent. Omitted means "leave it as it is" for all three (see
+ * ProjectWriteRequest in docs/openapi.yaml), which is exactly right here: publishing is not a
+ * statement about where a project sits on the public list, nor featuring about whether it is on
+ * it, and re-sending a value the list happens to hold is one more thing that can be stale. That is
+ * what keeps a click on Publish from un-featuring a project, and a tick from publishing one, even
+ * when the other was changed in another tab since this list loaded. The GitHub-authoritative fields --
  * `lastPushedAt`, `defaultBranch`, `archived` -- are not on the write request at all, so a PUT
  * cannot touch them.
  *
@@ -67,7 +73,10 @@ interface PublishFailure {
  * edited elsewhere between that load and this click would have the older copy written back. One
  * admin in one session is the assumption; a second tab is what would break it.
  */
-function publicationChange(project: Project, published: boolean): ProjectWriteRequest {
+function flagChange(
+  project: Project,
+  change: { published: boolean } | { featured: boolean },
+): ProjectWriteRequest {
   return {
     title: project.title,
     description: project.description,
@@ -78,8 +87,16 @@ function publicationChange(project: Project, published: boolean): ProjectWriteRe
     // so saying "this project has no start date" out loud beats relying on an absent field.
     startedOn: project.startedOn,
     completedOn: project.completedOn,
-    published,
+    ...change,
   };
+}
+
+function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set(ids).add(id);
+}
+
+function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  return new Set([...ids].filter((other) => other !== id));
 }
 
 @Component({
@@ -101,12 +118,18 @@ export class AdminProjectsListComponent {
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly deletingId = signal<string | null>(null);
-  protected readonly publishingId = signal<string | null>(null);
   /**
-   * Set when a publish/unpublish was rejected with *field* errors, which is the one failure nobody
+   * The projects being published or unpublished, and those whose Featured tick is being saved. Sets
+   * rather than one id each, because pressing several rows in a row is ordinary use: a second row
+   * must not make the page forget the first, nor one row's answer end another's wait.
+   */
+  protected readonly publishingIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly featuringIds = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Set when a publish, an unpublish or a Featured tick was rejected with *field* errors, which is the one failure nobody
    * else reports: errorInterceptor deliberately stays quiet for a 400 that carries them, on the
    * assumption that a form renders them inline -- and this page has no form. Without this the
-   * button would go back to its old label and nothing anywhere would say why.
+   * control would go back to its old state and nothing anywhere would say why.
    *
    * Reachable rather than defensive. The commonest case, a draft with no tags (#148), is no longer
    * offered a Publish button at all -- see needsTagToPublish() -- but two others remain. An
@@ -117,7 +140,7 @@ export class AdminProjectsListComponent {
    * Carries the project as well as the sentence, so the message can link to the one place the
    * admin can fix it: a full list away from the row it is about, "edit the project" is a search.
    */
-  protected readonly publishError = signal<PublishFailure | null>(null);
+  protected readonly publishError = signal<RejectedChange | null>(null);
 
   protected readonly addTagToPublish = ADD_TAG_TO_PUBLISH;
   protected readonly column = COLUMN;
@@ -146,8 +169,9 @@ export class AdminProjectsListComponent {
   protected setPublished(project: Project, published: boolean, toggle?: HTMLElement): void {
     // The button is disabled while its own request is in flight; this is the guarantee behind that
     // UX, on the model of the project form's row handlers. A second PUT for the same project would
-    // race the first, and the loser's response is what would end up rendered.
-    if (this.publishingId() === project.id) {
+    // race the first, and the loser's response is what would end up rendered. A Featured tick still
+    // being saved is such a PUT too.
+    if (this.isSaving(project)) {
       return;
     }
 
@@ -159,63 +183,118 @@ export class AdminProjectsListComponent {
       toggle !== undefined && this.document.activeElement === toggle ? toggle : null;
 
     this.publishError.set(null);
-    this.publishingId.set(project.id);
+    this.publishingIds.update((ids) => withId(ids, project.id));
 
     this.projectsApi
-      .updateProject({ id: project.id, projectWriteRequest: publicationChange(project, published) })
+      .updateProject({ id: project.id, projectWriteRequest: flagChange(project, { published }) })
       // finalize(), not a set() in each handler: a stream that completed without emitting or
       // erroring would leave this row's button disabled for good with nothing said about why.
-      .pipe(finalize(() => this.publishingId.set(null)))
+      .pipe(finalize(() => this.publishingIds.update((ids) => withoutId(ids, project.id))))
       .subscribe({
         // The response is the project as stored, so the row is replaced with it rather than patched
         // with what was asked for -- what is on screen then describes what the server did. No
         // reload: it would throw away the page position and re-fetch twenty rows to change one.
         next: (updated) => {
-          this.projects.update((projects) =>
-            projects.map((existing) => (existing.id === updated.id ? updated : existing)),
-          );
+          this.replaceRow(updated);
           // Only when the answer swaps the button for the link. Otherwise the same button stays put
           // under the same @if branch, so there is no new control to move to.
           if (focusedToggle && this.needsTagToPublish(updated)) {
             this.keepFocusInRow(updated.id, focusedToggle);
           }
         },
-        error: (problem: ApiProblem) => {
-          // Optional-chained like both forms' handlers: errorInterceptor normalizes every
-          // HttpErrorResponse into an ApiProblem but rethrows anything that is not one unchanged.
-          const fieldErrors = problem?.fieldErrors ?? [];
-          if (fieldErrors.length > 0) {
-            const verb = published ? 'publish' : 'unpublish';
-            // Each reason names its field the way the form labels it (#308), since the link below
-            // goes there: "Tags", or "Link 1's URL" for `links[0].url`. A key nothing maps gets the
-            // message alone, since a wire key is a word the admin never chose.
-            const reasons = fieldErrors
-              .map(({ field, message }) => {
-                const name = projectFieldName(field);
-                return name === null ? message : `${name}: ${message}`;
-              })
-              .join('; ');
-            this.publishError.set({
-              projectId: project.id,
-              title: project.title,
-              message: `Could not ${verb} "${project.title}". The server rejected it -- ${reasons}.`,
-            });
-          }
-          // Everything else has already been toasted by errorInterceptor.
-        },
+        error: (problem: ApiProblem) =>
+          this.reportRejection(project, published ? 'publish' : 'unpublish', problem),
       });
+  }
+
+  /**
+   * Pin a project to the top of the public list, or unpin it (#88). Saved at once, like Publish:
+   * this page has no Save button.
+   *
+   * On `click` rather than `change`, because only a click can be cancelled. By the time it runs the
+   * browser has already flipped `box`, so `box.checked` is what the admin asked for, and
+   * preventDefault() is what puts it back.
+   */
+  protected setFeatured(project: Project, box: HTMLInputElement, event: Event): void {
+    // Refused here rather than with `disabled`, which would take keyboard focus off the box the
+    // admin has just pressed. The template says so with aria-disabled.
+    if (this.isSaving(project)) {
+      event.preventDefault();
+      return;
+    }
+
+    const featured = box.checked;
+    this.publishError.set(null);
+    this.featuringIds.update((ids) => withId(ids, project.id));
+
+    this.projectsApi
+      .updateProject({ id: project.id, projectWriteRequest: flagChange(project, { featured }) })
+      .pipe(
+        finalize(() => {
+          this.featuringIds.update((ids) => withoutId(ids, project.id));
+          // The browser flipped the box, not the binding. After a refusal the row has not changed,
+          // so the binding has nothing to repaint and the box would go on showing a tick that was
+          // never stored.
+          const row = this.projects().find((existing) => existing.id === project.id) ?? project;
+          box.checked = row.featured;
+        }),
+      )
+      .subscribe({
+        next: (updated) => this.replaceRow(updated),
+        error: (problem: ApiProblem) =>
+          this.reportRejection(project, featured ? 'feature' : 'unfeature', problem),
+      });
+  }
+
+  /**
+   * Whether a change to this project is on its way. Both of the row's changes send the whole
+   * project, so a second one waits for the first.
+   */
+  protected isSaving(project: Project): boolean {
+    return this.publishingIds().has(project.id) || this.featuringIds().has(project.id);
+  }
+
+  private replaceRow(updated: Project): void {
+    this.projects.update((projects) =>
+      projects.map((existing) => (existing.id === updated.id ? updated : existing)),
+    );
+  }
+
+  /** Says why the server refused a change, when nobody else will -- see publishError. */
+  private reportRejection(project: Project, verb: string, problem: ApiProblem): void {
+    // Optional-chained like both forms' handlers: errorInterceptor normalizes every
+    // HttpErrorResponse into an ApiProblem but rethrows anything that is not one unchanged.
+    const fieldErrors = problem?.fieldErrors ?? [];
+    if (fieldErrors.length === 0) {
+      // Already toasted by errorInterceptor.
+      return;
+    }
+    // Each reason names its field the way the form labels it (#308), since the link below
+    // goes there: "Tags", or "Link 1's URL" for `links[0].url`. A key nothing maps gets the
+    // message alone, since a wire key is a word the admin never chose.
+    const reasons = fieldErrors
+      .map(({ field, message }) => {
+        const name = projectFieldName(field);
+        return name === null ? message : `${name}: ${message}`;
+      })
+      .join('; ');
+    this.publishError.set({
+      projectId: project.id,
+      title: project.title,
+      message: `Could not ${verb} "${project.title}". The server rejected it -- ${reasons}.`,
+    });
   }
 
   /**
    * The verb on this project's publish button, and -- joined with the title -- its accessible name.
    *
    * One source for both, so the visible label can never drift out of the accessible one (WCAG
-   * 2.5.3). It reads publishingId(), so the row repaints when a request starts and finishes;
+   * 2.5.3). It reads publishingIds(), so the row repaints when a request starts and finishes;
    * `project.published` is still the pre-request value while one is in flight, which is what makes
    * "Publishing..." the right word for a draft rather than "Unpublishing...".
    */
   protected publishAction(project: Project): string {
-    if (this.publishingId() === project.id) {
+    if (this.publishingIds().has(project.id)) {
       return project.published ? 'Unpublishing…' : 'Publishing…';
     }
     return project.published ? 'Unpublish' : 'Publish';

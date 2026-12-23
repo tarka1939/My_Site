@@ -14,8 +14,9 @@ import { ProjectWriteRequest } from '../../core/api/model/projectWriteRequest';
  */
 
 /**
- * The label of every write-request field the form has an input for, keyed by the field name the
- * API reports a violation under.
+ * The label of every write-request field the admin has an input for, keyed by the field name the
+ * API reports a violation under. `featured` is the one whose input is not on the form: it is a
+ * column of the projects list, which takes its header from here.
  *
  * `satisfies` against the generated model is what keeps the API side honest: a field added to
  * ProjectWriteRequest in docs/openapi.yaml fails the build here until it is given a label, and a key

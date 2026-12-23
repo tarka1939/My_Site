@@ -10,7 +10,7 @@
   <a routerLink="/admin/analytics">View analytics</a>
 </p>
 
-<!-- A publish that was rejected with field errors, which errorInterceptor deliberately does not
+<!-- A publish or a Featured tick that was rejected with field errors, which errorInterceptor deliberately does not
      toast. Outside the table so it cannot be scrolled past horizontally, and above it so it is
      read before the row it is about. The link is the way to fix it: from up here, the row's own
      Edit link can be a full page of rows away. -->
@@ -26,6 +26,12 @@
 } @else if (projects().length === 0) {
   <p>No projects yet.</p>
 } @else {
+  <!-- What the Featured column does (#88). The public site shows no marker for it, so this is the
+       only place that says. Each box is described by it, for a reader who arrives at the box. -->
+  <p id="featured-hint" class="featured-hint muted">
+    Featured projects are pinned to the top of the public project list. Visitors see no label for it.
+  </p>
+
   <!-- The roles restate what the elements already are, because the phone layout (#312) sets
        `display` on them, and some browsers (Safari notably, older Chrome too) then drop a table's
        semantics: a screen reader would lose the header row, and with it every value's column
@@ -38,6 +44,7 @@
         <th role="columnheader" scope="col">{{ column.title }}</th>
         <th role="columnheader" scope="col">{{ column.status }}</th>
         <th role="columnheader" scope="col">{{ column.tags }}</th>
+        <th role="columnheader" scope="col">{{ column.featured }}</th>
         <th role="columnheader" scope="col">{{ column.actions }}</th>
       </tr>
     </thead>
@@ -59,7 +66,7 @@
           </td>
           <td role="cell" class="labelled">
             <!-- The column's name, for the stacked layout (#312), where a sighted reader has no
-                 header row above the value. Only Status and Tags have one: the title opens its
+                 header row above the value. Status, Tags and Featured have one: the title opens its
                  block as a heading would, and each action names itself.
 
                  The span is empty, and the SCSS draws the word from data-label in that layout only.
@@ -75,7 +82,7 @@
                  difference this column exists to end: a row the public cannot see must never look
                  like a row they can. -->
             @if (project.published) {
-              <span class="status status--live">Live</span>
+              <span class="status muted">Live</span>
             } @else {
               <span class="status status--draft">Draft</span>
             }
@@ -89,8 +96,25 @@
             @if (project.tags.length > 0) {
               {{ project.tags.map((t) => t.name).join(', ') }}
             } @else {
-              <span class="no-tags">No tags</span>
+              <span class="muted">No tags</span>
             }
+          </td>
+          <td role="cell" class="labelled">
+            <!-- As in the Status cell. -->
+            <span class="cell-label" aria-hidden="true" [attr.data-label]="column.featured"></span>
+            <!-- Saved as soon as it is ticked. A draft can be ticked too: it takes its place at the
+                 top when it is published. aria-disabled rather than disabled while the row is being
+                 saved, so the box keeps keyboard focus; setFeatured() is what refuses the click. -->
+            <input
+              #featuredBox
+              type="checkbox"
+              class="featured-toggle"
+              [checked]="project.featured"
+              (click)="setFeatured(project, featuredBox, $event)"
+              [attr.aria-disabled]="isSaving(project) ? 'true' : null"
+              [attr.aria-label]="column.featured + ': ' + project.title"
+              aria-describedby="featured-hint"
+            />
           </td>
           <td role="cell" class="actions">
             <a [routerLink]="['/admin/projects', project.id, 'edit']">Edit</a>
@@ -127,7 +151,7 @@
                 type="button"
                 class="publish-toggle"
                 (click)="setPublished(project, !project.published, publishToggle)"
-                [disabled]="publishingId() === project.id"
+                [disabled]="isSaving(project)"
                 [attr.aria-label]="publishAction(project) + ' ' + project.title"
               >
                 {{ publishAction(project) }}

@@ -171,17 +171,6 @@ function publishedBox(fixture: ComponentFixture<AdminProjectFormComponent>): HTM
   return box;
 }
 
-/** The rendered "Featured" checkbox (#88). */
-function featuredBox(fixture: ComponentFixture<AdminProjectFormComponent>): HTMLInputElement {
-  const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-    '#project-featured',
-  );
-  if (!box) {
-    throw new Error('the featured checkbox is not rendered');
-  }
-  return box;
-}
-
 /** Save the way the admin does -- submit the form, rather than calling submit() directly. */
 function save(fixture: ComponentFixture<AdminProjectFormComponent>): Promise<void> {
   return submitForm(fixture);
@@ -330,7 +319,6 @@ describe('AdminProjectFormComponent', () => {
     expect(textOf('label[for="project-description"]')).toBe(PROJECT_FIELD_LABELS.description);
     expect(textOf('label[for="project-tags"]')).toBe(`${PROJECT_FIELD_LABELS.tags} (comma-separated)`);
     expect(textOf('label[for="project-published"]')).toBe(PROJECT_FIELD_LABELS.published);
-    expect(textOf('label[for="project-featured"]')).toBe(PROJECT_FIELD_LABELS.featured);
     expect(textOf('label[for="project-started-on"]')).toBe(PROJECT_FIELD_LABELS.startedOn);
     expect(textOf('label[for="project-completed-on"]')).toBe(PROJECT_FIELD_LABELS.completedOn);
     expect(textOf('fieldset[formarrayname="links"] > legend')).toBe(PROJECT_FIELD_LABELS.links);
@@ -618,118 +606,39 @@ describe('AdminProjectFormComponent', () => {
     });
   });
 
-  describe('featured (#88)', () => {
-    const FEATURED = { ...EXISTING_PROJECT, featured: true };
+  describe('featured (#88), which is ticked on the projects list', () => {
+    it('has no control here, on an edit or on a new project', async () => {
+      const fixture = await renderComponent(AdminProjectFormComponent);
+      const host = fixture.nativeElement as HTMLElement;
 
-    /** The body of the only write this form has sent, whichever verb it used. */
-    function sentBody() {
-      const call = updateProject.mock.calls[0] ?? createProject.mock.calls[0];
-      expect(call).toBeDefined();
-      return call[0].projectWriteRequest;
-    }
+      expect(host.querySelector('#project-published')).not.toBeNull();
+      expect(host.textContent).not.toContain('Featured');
+    });
 
-    it('keeps a featured project featured through an edit that never touches the box', async () => {
-      // The round trip: the box is ticked from the loaded project, and submit() sends it back.
-      // A box that started unticked would un-feature the project on its first edit, silently.
-      getAnyProject.mockReturnValue(of(FEATURED));
+    it('leaves featured out of an edit, so a featured project stays featured', async () => {
+      // The contract reads an omitted `featured` on PUT as "leave it as it is". Asserted on the
+      // keys: `featured: false` would un-feature the project on its next edit, silently.
+      getAnyProject.mockReturnValue(of({ ...EXISTING_PROJECT, featured: true }));
       editExistingProject();
       const fixture = await renderComponent(AdminProjectFormComponent);
-
-      expect(featuredBox(fixture).checked).toBe(true);
 
       await type(fixture, '#project-title', 'Equalizer v2');
       await save(fixture);
 
-      expect(sentBody().title).toBe('Equalizer v2');
-      expect(sentBody().featured).toBe(true);
+      const body = updateProject.mock.calls[0][0].projectWriteRequest;
+      expect(body.title).toBe('Equalizer v2');
+      expect(Object.keys(body)).not.toContain('featured');
     });
 
-    it('keeps an unfeatured project unfeatured through an edit, saying so out loud', async () => {
-      editExistingProject();
+    it('leaves featured out of a create, which the API reads as not featured', async () => {
       const fixture = await renderComponent(AdminProjectFormComponent);
-
-      expect(featuredBox(fixture).checked).toBe(false);
-
-      await type(fixture, '#project-description', 'Reworded.');
-      await save(fixture);
-
-      // Explicitly false rather than omitted: the box is on screen, so what it shows is sent.
-      expect(Object.keys(sentBody())).toContain('featured');
-      expect(sentBody().featured).toBe(false);
-    });
-
-    it('features a project when the admin ticks the box', async () => {
-      editExistingProject();
-      const fixture = await renderComponent(AdminProjectFormComponent);
-
-      await toggleCheckbox(fixture, '#project-featured');
-      await save(fixture);
-
-      expect(sentBody().featured).toBe(true);
-    });
-
-    it('un-features a project when the admin unticks the box', async () => {
-      getAnyProject.mockReturnValue(of(FEATURED));
-      editExistingProject();
-      const fixture = await renderComponent(AdminProjectFormComponent);
-
-      await toggleCheckbox(fixture, '#project-featured');
-      await save(fixture);
-
-      expect(sentBody().featured).toBe(false);
-    });
-
-    it('creates a project unfeatured by default', async () => {
-      const fixture = await renderComponent(AdminProjectFormComponent);
-
-      expect(featuredBox(fixture).checked).toBe(false);
 
       fillRequiredFields(fixture);
       await save(fixture);
 
       expect(createProject).toHaveBeenCalledTimes(1);
-      expect(sentBody().featured).toBe(false);
-    });
-
-    it('creates a featured project when the box is ticked before saving', async () => {
-      const fixture = await renderComponent(AdminProjectFormComponent);
-
-      fillRequiredFields(fixture);
-      await toggleCheckbox(fixture, '#project-featured');
-      await save(fixture);
-
-      expect(sentBody().featured).toBe(true);
-    });
-
-    it('shows the state of the project it moved to, not the one it moved from', async () => {
-      // A params-only navigation reuses this component, and form.reset() puts the default back
-      // before the next load patches it. A featured project's tick must not carry over.
-      getAnyProject.mockImplementation(({ id }: { id: string }) =>
-        of(id === 'p1' ? FEATURED : OTHER_PROJECT),
-      );
-      editExistingProject();
-      const fixture = await renderComponent(AdminProjectFormComponent);
-      expect(featuredBox(fixture).checked).toBe(true);
-
-      await navigateToProject(fixture, 'p2');
-
-      expect(featuredBox(fixture).checked).toBe(false);
-    });
-
-    it('labels the checkbox and says what it does', async () => {
-      const fixture = await renderComponent(AdminProjectFormComponent);
-      const host = fixture.nativeElement as HTMLElement;
-      const box = featuredBox(fixture);
-
-      const label = host.querySelector<HTMLLabelElement>('label[for="project-featured"]');
-      expect(label?.textContent?.trim()).toBe('Featured');
-
-      // The public site shows no marker for it, so the hint is the only place that says what
-      // ticking it does.
-      const describedBy = box.getAttribute('aria-describedby');
-      expect(describedBy).toBeTruthy();
-      const hint = host.querySelector('#' + describedBy)?.textContent ?? '';
-      expect(hint).toContain('top of the public project list');
+      const body = createProject.mock.calls[0][0].projectWriteRequest;
+      expect(Object.keys(body)).not.toContain('featured');
     });
   });
 
